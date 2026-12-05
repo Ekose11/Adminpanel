@@ -1,0 +1,17 @@
+BOZTEK – FOTOĞRAF ÖNİZLEME VE TEKNİSYEN TAMAMLANDI İŞARETİ
+
+Bu sürümde:
+1) Yönetim panelindeki servis fotoğrafı görüntüleme uç noktası BYTEA/memoryview verisini güvenli biçimde byte dizisine çevirir.
+2) Fotoğrafın gerçek dosya imzasına göre JPEG/PNG/WEBP içerik türü belirlenir ve tarayıcıda satır içi (inline) gösterilir.
+3) Teknisyen servis listesi fotoğraf sayısını da döndürür.
+4) Fotoğrafı bulunan servis, teknisyen seçim listesinde ✓ FOTOĞRAF YÜKLENDİ olarak işaretlenir.
+5) Fotoğraf gönderimi başarılı olduğunda servis listesi otomatik yenilenir; yeşil tik hemen görünür.
+6) PWA JavaScript ve Service Worker önbellek sürümü yenilendi.
+
+Kurulum:
+- ZIP içindeki Adminpanel-main klasörünün içeriğini GitHub projesine yükleyin.
+- Render dağıtımının tamamlanmasını bekleyin.
+- Telefonda PWA'yı tamamen kapatıp yeniden açın. Gerekirse ana ekrandaki uygulamayı kaldırıp /personel adresinden yeniden ekleyin.
+- Yönetim panelinde arşivden bir fotoğrafı açarak ve teknisyen hesabından bir fotoğraf yükleyerek test edin.
+
+Not: Canlı Render/veritabanına erişim olmadığı için canlı fotoğraf görüntüleme testi bu pakette yapılamadı.

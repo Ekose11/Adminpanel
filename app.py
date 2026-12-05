@@ -1679,7 +1679,17 @@ def employee_services():
     token=request.args.get("token", "")
     person_row=q("select id from personnel where token=%s and active=1",(token,),fetch=True,one=True)
     if not person_row: return jsonify({"status":"error","message":"Oturum geçersiz."}),401
-    rows=q("select service_number,customer_name,appointment,job_type,product,service_status,district from technician_services where person_id=%s order by appointment,service_number",(person_row["id"],),fetch=True)
+    rows=q("""select ts.service_number,ts.customer_name,ts.appointment,ts.job_type,ts.product,ts.service_status,ts.district,
+                    coalesce(ph.photo_count,0) as photo_count
+             from technician_services ts
+             left join (select person_id,service_number,count(*) as photo_count
+                        from service_product_photos group by person_id,service_number) ph
+               on ph.person_id=ts.person_id and ph.service_number=ts.service_number
+             where ts.person_id=%s
+             order by ts.appointment,ts.service_number""",(person_row["id"],),fetch=True)
+    for row in rows:
+        row["photo_count"] = int(row.get("photo_count") or 0)
+        row["has_photo"] = row["photo_count"] > 0
     return jsonify({"status":"ok","services":rows})
 
 @app.route("/api/employee/service-photos", methods=["GET", "POST"])
@@ -1767,9 +1777,29 @@ def admin_service_photos():
 def admin_service_photo_image(photo_id):
     guard = admin_required()
     if guard: return guard
-    item = q("select image_data,mime_type from service_product_photos where id=%s", (photo_id,), fetch=True, one=True)
+    item = q("select image_data,mime_type,original_name from service_product_photos where id=%s", (photo_id,), fetch=True, one=True)
     if not item: return "Fotoğraf bulunamadı", 404
-    return Response(bytes(item["image_data"]), mimetype=item["mime_type"], headers={"Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"})
+    raw = item.get("image_data")
+    if raw is None: return "Fotoğraf verisi boş", 404
+    # pg8000 bazı PostgreSQL BYTEA alanlarını memoryview olarak döndürebilir.
+    data = raw.tobytes() if isinstance(raw, memoryview) else bytes(raw)
+    if not data: return "Fotoğraf verisi boş", 404
+    # MIME bilgisindeki eski/boş değerler bozuk img önizlemesine neden olmasın.
+    if data.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    elif data.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    elif len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        mime = "image/webp"
+    else:
+        mime = (item.get("mime_type") or "application/octet-stream").lower()
+        if mime not in ("image/jpeg", "image/png", "image/webp"):
+            mime = "application/octet-stream"
+    response = Response(data, status=200, content_type=mime)
+    response.headers["Cache-Control"] = "private, no-store, max-age=0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Disposition"] = "inline"
+    return response
 
 # ---------------- PERSONEL PWA / iOS SAFARI ----------------
 @app.route("/personel")

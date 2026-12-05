@@ -107,8 +107,9 @@ async function loadServiceJobs(){
    const d=await request('/api/employee/services?token='+encodeURIComponent(token));
    if(d.status!=='ok')throw new Error(d.message||'Servis listesi alınamadı.');
    const rows=Array.isArray(d.services)?d.services:[];
-   sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const customer=(x.customer_name||'Müşteri adı Excel’de bulunamadı').trim();const label=`Fiş: ${x.service_number} • Müşteri: ${customer}`;return `<option value="${escapeHtml(x.service_number)}">${escapeHtml(label)}</option>`}).join('');
-   status.textContent=rows.length?rows.length+' günlük servis yüklendi.':'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';
+   sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const customer=(x.customer_name||'Müşteri adı Excel’de bulunamadı').trim();const done=Boolean(x.has_photo||Number(x.photo_count||0)>0);const mark=done?'✓ FOTOĞRAF YÜKLENDİ':'Fotoğraf bekleniyor';const label=`${done?'✓ ':''}Fiş: ${x.service_number} • ${customer} • ${mark}`;return `<option value="${escapeHtml(x.service_number)}" ${done?'data-photo-done="1"':''}>${escapeHtml(label)}</option>`}).join('');
+   const completed=rows.filter(x=>x.has_photo||Number(x.photo_count||0)>0).length;
+   status.textContent=rows.length?`${rows.length} günlük servis yüklendi. ${completed} serviste fotoğraf var; ✓ işaretli servisler tamamlandı.`:'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';
  }catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent=e.message||'Servis listesi yüklenemedi.';console.error('Teknisyen servis listesi hatası:',e);}
  updateServicePhotoButton();
 }
@@ -120,7 +121,7 @@ async function sendServicePhotos(){
  if(files.length>10){status.textContent='Bir seferde en fazla 10 fotoğraf seçebilirsiniz.';return}
  if(files.some(f=>f.size>5*1024*1024)){status.textContent='Her fotoğraf en fazla 5 MB olabilir.';return}
  btn.disabled=true;status.textContent='Fotoğraflar gönderiliyor…';
- try{const fd=new FormData();fd.append('token',token);fd.append('service_number',number);files.forEach(f=>fd.append('photos',f));const d=await request('/api/employee/service-photos',{method:'POST',body:fd});if(d.status!=='ok')throw new Error(d.message||'Gönderim başarısız');status.textContent=d.message||'Fotoğraflar kaydedildi.';toast('Servis fotoğrafları kaydedildi');$('servicePhotoFiles').value='';$('servicePhotoPreview').innerHTML='';updateServicePhotoButton();}
+ try{const fd=new FormData();fd.append('token',token);fd.append('service_number',number);files.forEach(f=>fd.append('photos',f));const d=await request('/api/employee/service-photos',{method:'POST',body:fd});if(d.status!=='ok')throw new Error(d.message||'Gönderim başarısız');status.textContent=d.message||'Fotoğraflar kaydedildi.';toast('Servis fotoğrafları kaydedildi');$('servicePhotoFiles').value='';$('servicePhotoPreview').innerHTML='';await loadServiceJobs();updateServicePhotoButton();}
  catch(e){status.textContent=e.message;}
  finally{updateServicePhotoButton();}
 }
