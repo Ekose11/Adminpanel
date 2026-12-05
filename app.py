@@ -150,9 +150,18 @@ def init_db():
     q("create table if not exists attendance_logs(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, event_time text not null)")
     q("""create table if not exists service_product_photos(
         id serial primary key, person_id integer not null references personnel(id) on delete cascade,
-        service_number text not null, image_data bytea not null, mime_type text not null,
+        service_number text not null, service_no text default '',
+        category text default 'Tamamlayıcı Ürün Fotoğrafı',
+        image_data bytea not null, mime_type text not null,
         original_name text default '', created_at text not null
     )""")
+    # Eski Boztek veritabanlarında bulunan zorunlu service_no alanını da doldur.
+    safe_alter("alter table service_product_photos add column service_no text default ''")
+    safe_alter("alter table service_product_photos add column service_number text default ''")
+    safe_alter("alter table service_product_photos add column category text default 'Tamamlayıcı Ürün Fotoğrafı'")
+    safe_alter("alter table service_product_photos add column mime_type text default 'image/jpeg'")
+    safe_alter("alter table service_product_photos add column original_name text default ''")
+    safe_alter("alter table service_product_photos add column created_at text default ''")
     q("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
     q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
     q("""create table if not exists technician_services(
@@ -1709,8 +1718,11 @@ def employee_service_photos():
                  (mime == "image/webp" and len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
         if not valid:
             return jsonify({"status":"error", "message":"Fotoğraf dosyası doğrulanamadı."}), 400
-        q("insert into service_product_photos(person_id,service_number,image_data,mime_type,original_name,created_at) values(%s,%s,%s,%s,%s,%s)",
-          (person_row["id"], service_number, data, mime, (f.filename or "fotoğraf")[:180], now_str()))
+        q("""insert into service_product_photos
+             (person_id,service_no,service_number,category,image_data,mime_type,original_name,created_at)
+             values(%s,%s,%s,%s,%s,%s,%s,%s)""",
+          (person_row["id"], service_number, service_number, "Tamamlayıcı Ürün Fotoğrafı",
+           data, mime, (f.filename or "fotoğraf")[:180], now_str()))
         saved += 1
     return jsonify({"status":"ok", "message":f"{saved} fotoğraf servis kaydına eklendi.", "count":saved})
 
