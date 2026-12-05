@@ -153,11 +153,21 @@ def init_db():
         service_number text not null default '', image_data bytea not null, mime_type text not null,
         original_name text default '', created_at text not null
     )""")
-    # Eski kurulumlarda tablo önceden farklı sütunlarla oluşturulmuş olabilir.
-    # CREATE TABLE IF NOT EXISTS mevcut tabloya sütun eklemez; bu migration eksik alanı tamamlar.
-    q("alter table service_product_photos add column if not exists service_number text not null default ''")
-    q("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
-    q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
+    # Eski kurulumlarda tablo önceden eksik/farklı sütunlarla oluşturulmuş olabilir.
+    # IF NOT EXISTS ile her beklenen alanı ekle; mevcut fotoğraf kayıtlarını silme.
+    # person_id ve image_data eski tabloda bulunmayabilir; nullable eklenmeleri mevcut
+    # satırları bozmadan şema uyumluluğunu sağlar. Yeni yüklemeler bu alanları doldurur.
+    for col, typ in [
+        ("person_id", "integer"),
+        ("service_number", "text default ''"),
+        ("image_data", "bytea"),
+        ("mime_type", "text default 'image/jpeg'"),
+        ("original_name", "text default ''"),
+        ("created_at", "text default ''"),
+    ]:
+        safe_alter(f"alter table service_product_photos add column if not exists {col} {typ}")
+    safe_alter("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
+    safe_alter("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
     q("create table if not exists leave_requests(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, note text default '', status text default 'Beklemede', created_at text not null)")
     q("create table if not exists notifications(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, message text not null, created_at text not null, is_read integer default 0, audience text default 'personel', archived integer default 0)")
     q("""create table if not exists push_subscriptions(

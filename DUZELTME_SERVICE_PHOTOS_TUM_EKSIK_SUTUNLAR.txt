@@ -1,0 +1,19 @@
+BOZTEK - SERVIS FOTOĞRAFLARI VERİTABANI UYUMLULUK DÜZELTMESİ
+
+Bu paket, service_product_photos tablosunun eski/eksik şemadan kalması nedeniyle oluşan
+"column s.mime_type does not exist" ve benzeri eksik sütun hatalarını düzeltir.
+
+Yapılacak işlem:
+1) ZIP içindeki Adminpanel-main/app.py dosyasını GitHub deposundaki app.py ile değiştirin.
+2) GitHub'da Commit changes yapın.
+3) Render > Manual Deploy > Deploy latest commit seçin.
+
+Uygulama init_db sırasında service_product_photos tablosunda eksik olan şu sütunları
+ADD COLUMN IF NOT EXISTS ile tamamlar: person_id, service_number, image_data,
+mime_type, original_name, created_at.
+
+Mevcut tabloyu DROP etmez, fotoğraf kayıtlarını silmez. Eski kayıtlar için eksik alanlar
+boş/default kalabilir. Önceden kaydedilmiş dosya verileri değiştirilmez.
+
+Not: Eski tabloda person_id veya image_data gibi alanlar yoksa eski satırlar fotoğraf
+olarak görüntülenemeyebilir; yeni yüklemeler için gerekli sütunlar hazır hale gelir.
