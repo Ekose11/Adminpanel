@@ -150,18 +150,16 @@ def init_db():
     q("create table if not exists attendance_logs(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, event_time text not null)")
     q("""create table if not exists service_product_photos(
         id serial primary key, person_id integer not null references personnel(id) on delete cascade,
-        service_number text not null, service_no text default '',
-        category text default 'Tamamlayıcı Ürün Fotoğrafı',
-        image_data bytea not null, mime_type text not null,
+        service_number text not null, image_data bytea not null, mime_type text not null,
         original_name text default '', created_at text not null
     )""")
-    # Eski Boztek veritabanlarında bulunan zorunlu service_no alanını da doldur.
-    safe_alter("alter table service_product_photos add column service_no text default ''")
-    safe_alter("alter table service_product_photos add column service_number text default ''")
-    safe_alter("alter table service_product_photos add column category text default 'Tamamlayıcı Ürün Fotoğrafı'")
+    # Backward compatibility with older production schema that required service_no.
+    safe_alter("alter table service_product_photos add column service_no text")
+    safe_alter("alter table service_product_photos add column service_number text")
     safe_alter("alter table service_product_photos add column mime_type text default 'image/jpeg'")
     safe_alter("alter table service_product_photos add column original_name text default ''")
-    safe_alter("alter table service_product_photos add column created_at text default ''")
+    safe_alter("update service_product_photos set service_no=service_number where service_no is null and service_number is not null")
+    safe_alter("update service_product_photos set service_number=service_no where service_number is null and service_no is not null")
     q("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
     q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
     q("""create table if not exists technician_services(
@@ -176,6 +174,7 @@ def init_db():
         imported_at text not null,
         unique(person_id,service_number)
     )""")
+    safe_alter("alter table technician_services add column customer_name text default ''")
     q("create index if not exists idx_technician_services_person on technician_services(person_id,service_number)")
     q("create table if not exists leave_requests(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, note text default '', status text default 'Beklemede', created_at text not null)")
     q("create table if not exists notifications(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, message text not null, created_at text not null, is_read integer default 0, audience text default 'personel', archived integer default 0)")
@@ -1655,7 +1654,7 @@ def admin_service_import():
                     return None
                 fi=col("fiş no", "fis no", "fiş")
                 if fi is None: raise ValueError("Excel içinde 'Fiş No(ları)' sütunu bulunamadı.")
-                ai=col("randevu") ; ti=col("tip"); pi=col("ürün","urun"); si=col("fiş dur") ; di=col("il / ilçe","il/ilçe")
+                ai=col("randevu") ; ti=col("tip"); pi=col("ürün","urun"); si=col("fiş dur") ; di=col("il / ilçe","il/ilçe"); ci=col("müşteri","musteri")
                 count=0
                 for row in ws.iter_rows(min_row=2, values_only=True):
                     raw=row[fi] if fi<len(row) else None
@@ -1665,10 +1664,10 @@ def admin_service_import():
                         num=num.strip()
                         if not num or not re.fullmatch(r"[A-Za-z0-9_-]{3,40}",num): continue
                         def cell(i): return str(row[i] or "")[:250] if i is not None and i<len(row) else ""
-                        q("""insert into technician_services(person_id,service_number,appointment,job_type,product,service_status,district,imported_at)
-                             values(%s,%s,%s,%s,%s,%s,%s,%s)
-                             on conflict(person_id,service_number) do update set appointment=excluded.appointment,job_type=excluded.job_type,product=excluded.product,service_status=excluded.service_status,district=excluded.district,imported_at=excluded.imported_at""",
-                          (person_id,num,cell(ai),cell(ti),cell(pi),cell(si),cell(di),now_str()))
+                        q("""insert into technician_services(person_id,service_number,customer_name,appointment,job_type,product,service_status,district,imported_at)
+                             values(%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                             on conflict(person_id,service_number) do update set customer_name=excluded.customer_name,appointment=excluded.appointment,job_type=excluded.job_type,product=excluded.product,service_status=excluded.service_status,district=excluded.district,imported_at=excluded.imported_at""",
+                          (person_id,num,cell(ci),cell(ai),cell(ti),cell(pi),cell(si),cell(di),now_str()))
                         count+=1
                 message=f"{count} servis {next((p['full_name'] for p in people if p['id']==person_id),'teknisyen')} hesabına aktarıldı."
             except Exception as e:
@@ -1680,7 +1679,7 @@ def employee_services():
     token=request.args.get("token", "")
     person_row=q("select id from personnel where token=%s and active=1",(token,),fetch=True,one=True)
     if not person_row: return jsonify({"status":"error","message":"Oturum geçersiz."}),401
-    rows=q("select service_number,appointment,job_type,product,service_status,district from technician_services where person_id=%s order by appointment,service_number",(person_row["id"],),fetch=True)
+    rows=q("select service_number,customer_name,appointment,job_type,product,service_status,district from technician_services where person_id=%s order by appointment,service_number",(person_row["id"],),fetch=True)
     return jsonify({"status":"ok","services":rows})
 
 @app.route("/api/employee/service-photos", methods=["GET", "POST"])
@@ -1718,11 +1717,8 @@ def employee_service_photos():
                  (mime == "image/webp" and len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
         if not valid:
             return jsonify({"status":"error", "message":"Fotoğraf dosyası doğrulanamadı."}), 400
-        q("""insert into service_product_photos
-             (person_id,service_no,service_number,category,image_data,mime_type,original_name,created_at)
-             values(%s,%s,%s,%s,%s,%s,%s,%s)""",
-          (person_row["id"], service_number, service_number, "Tamamlayıcı Ürün Fotoğrafı",
-           data, mime, (f.filename or "fotoğraf")[:180], now_str()))
+        q("insert into service_product_photos(person_id,service_no,service_number,image_data,mime_type,original_name,created_at) values(%s,%s,%s,%s,%s,%s,%s)",
+          (person_row["id"], service_number, service_number, data, mime, (f.filename or "fotoğraf")[:180], now_str()))
         saved += 1
     return jsonify({"status":"ok", "message":f"{saved} fotoğraf servis kaydına eklendi.", "count":saved})
 
@@ -1731,11 +1727,41 @@ def admin_service_photos():
     guard = admin_required()
     if guard: return guard
     term = (request.args.get("q") or "").strip()[:80]
+    # All imported daily jobs are shown, including those that have no photo yet.
+    where = ""
+    params = ()
     if term:
-        photos = q("select s.id,s.service_number,s.person_id,p.full_name,s.mime_type,s.original_name,s.created_at from service_product_photos s join personnel p on p.id=s.person_id where s.service_number ilike %s or p.full_name ilike %s order by s.id desc limit 300", ("%"+term+"%", "%"+term+"%"), fetch=True)
-    else:
-        photos = q("select s.id,s.service_number,s.person_id,p.full_name,s.mime_type,s.original_name,s.created_at from service_product_photos s join personnel p on p.id=s.person_id order by s.id desc limit 300", fetch=True)
-    return render_template("service_photos.html", photos=photos, search=term)
+        where = "where p.full_name ilike %s or ts.service_number ilike %s or ts.customer_name ilike %s"
+        like = "%" + term + "%"
+        params = (like, like, like)
+    rows = q("""select ts.person_id,p.full_name,ts.service_number,ts.customer_name,ts.imported_at,
+                      coalesce(ph.photo_count,0) photo_count,ph.first_photo_at,ph.photo_ids
+               from technician_services ts
+               join personnel p on p.id=ts.person_id
+               left join (select person_id,service_number,count(*) photo_count,min(created_at) first_photo_at,array_agg(id order by id desc) photo_ids
+                          from service_product_photos group by person_id,service_number) ph
+                 on ph.person_id=ts.person_id and ph.service_number=ts.service_number
+               """ + where + " order by p.full_name,ts.imported_at desc,ts.service_number", params, fetch=True)
+    # Build technician -> day folders; dates use the server's Turkey-local timestamp.
+    groups = {}
+    for r in rows:
+        raw = str(r.get("imported_at") or "")
+        day = raw[:10] if len(raw) >= 10 else "Tarih bilinmiyor"
+        key = (r["person_id"], r["full_name"])
+        if key not in groups: groups[key] = {"person_id":r["person_id"],"full_name":r["full_name"],"days":{}}
+        if day not in groups[key]["days"]: groups[key]["days"][day] = {"date":day,"services":[],"service_count":0,"with_photos":0,"photo_count":0}
+        d=groups[key]["days"][day]
+        count=int(r.get("photo_count") or 0)
+        d["services"].append({"service_number":r["service_number"],"customer_name":r.get("customer_name") or "Müşteri adı Excel'de yok","photo_count":count,"first_photo_at":r.get("first_photo_at"),"photo_ids":r.get("photo_ids") or []})
+        d["service_count"] += 1
+        if count: d["with_photos"] += 1
+        d["photo_count"] += count
+    technicians=[]
+    for g in groups.values():
+        g["days"] = sorted(g["days"].values(), key=lambda x:x["date"], reverse=True)
+        technicians.append(g)
+    technicians.sort(key=lambda x:x["full_name"].casefold())
+    return render_template("service_photos.html", technicians=technicians, search=term)
 
 @app.route("/admin/service-photos/<int:photo_id>/image")
 def admin_service_photo_image(photo_id):

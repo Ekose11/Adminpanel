@@ -1,35 +1,22 @@
-BOZTEK - TAMAMLAYICI URUN FOTOGRAFI MODULU
+BOZTEK – TEKNİSYEN SERVİS FOTOĞRAFI + AD SOYAD + YÖNETİM ARŞİVİ
 
-Bu güncelleme mevcut Safari/iOS ve mobil tarayıcı personel PWA uygulamasına eklenmiştir.
+Bu paket, mevcut Boztek projesinin üzerine hazırlanmıştır.
 
-PERSONEL KULLANIMI
-1. Personel uygulamasına mevcut kullanıcı bilgileriyle giriş yapar.
-2. Ana sayfa > Hızlı İşlemler > Tamamlayıcı Ürün Fotoğrafı.
-3. Servis/fiş numarasını girer, bir veya birden fazla fotoğraf seçer/çeker.
-4. Fotoğrafları Gönder ile kayıt yapar.
+ÖZELLİKLER
+- Yönetici panelinde Günlük Servis Excel Aktarımı: teknisyen seçip o teknisyene ait Aron Rotam .xlsx dosyasını yükleyin.
+- Excel'deki Fiş No(ları) ve Müşteri sütunları okunur. Müşteri alanı kaynak Excel'de maskeli ise uygulama da aynı maskeli değeri gösterir; Excel'de olmayan karakterleri tahmin etmez.
+- Teknisyen PWA servis seçiminde yalnızca fiş numarası ve Excel'den gelen müşteri adı görünür.
+- Teknisyen bir fişe en fazla 10 fotoğraf gönderir; her fotoğraf en fazla 5 MB.
+- Yönetim arşivi teknisyen ve gün klasörleri şeklinde; servis sayısı, fotoğraflı servis sayısı, toplam fotoğraf sayısı gösterilir. Fotoğrafı olmayan servisler de listelenir.
+- Eski fotoğraflar silinmez. Yeni Excel aktarımı servis satırlarını günceller; fotoğrafları silmez.
 
-YONETICI
-Yönetim panelinde /admin/service-photos adresinden Servis Fotoğraf Arşivi açılır.
-Fiş numarası veya personel adıyla arama yapılabilir.
+KURULUM
+1. ZIP içindeki Adminpanel-main klasörünü GitHub projenizin kök dizinine yükleyin/değiştirin.
+2. requirements.txt içinde openpyxl ve pg8000/scramp sürümleri korunmalıdır.
+3. Render deploy işlemini başlatın. Uygulama açılışında yeni customer_name sütunu güvenli şekilde eklenir.
+4. Yönetim panelinde önce Günlük Servis Excel Aktarımı sayfasından teknisyen ve Excel dosyasını seçin.
+5. Telefonda personel PWA sayfasını tamamen yenileyin; gerekirse tarayıcı önbelleğini temizleyin.
 
-TEKNIK
-- Fotoğraflar PostgreSQL service_product_photos tablosunda bytea olarak saklanır.
-- Personel kimliği, servis numarası, MIME türü ve Türkiye saatiyle kayıt zamanı saklanır.
-- Yalnızca JPG/PNG/WEBP; dosya başına 5 MB; tek istekte en fazla 10 fotoğraf.
-- Yükleme endpoint'i personel token'ını doğrular; arşiv ve görsel görüntüleme admin oturumu gerektirir.
-- Şema init_db() içinde CREATE TABLE IF NOT EXISTS ile oluşturulur; mevcut tablolara zarar vermez.
-
-YAYINLAMA
-1. Mevcut GitHub deposunun yedeğini alın.
-2. Bu ZIP'teki dosyaları aynı yollarla mevcut depoya yükleyin/değiştirin.
-3. requirements.txt ana dizinde olmalı; Render Root Directory boş (repo kökü) olmalı.
-4. Render'da Deploy latest commit çalıştırın.
-5. Önce /api/health ve /personel/ sayfalarını kontrol edin.
-6. Safari'de uygulamayı tamamen kapatıp yeniden açın. Gerekirse ana ekrana eklenmiş PWA'yı kaldırıp tekrar ekleyin; yeni service worker önbelleği temizler.
-7. Test için gerçek müşteri bilgisi içermeyen bir test fiş numarası ve test fotoğrafı kullanın.
-
-ONEMLI
-- Bu kaynak kod paketi APK değildir. Gönderilen personel uygulaması Safari/mobil tarayıcı PWA'sıdır.
-- Render canlı ortamında veritabanı bağlantısı, yetki ve yükleme testi yapılmadan üretimde kullanıma hazır kabul etmeyin.
-- Orijinal ZIP'teki VAPID özel anahtar dosyaları bu pakete alınmamıştır. Push bildirimleri için Render Environment içindeki VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY değerleri korunmalı ve güvenli şekilde yönetilmelidir. Bu pakette anahtar dosyası bulunmaz.
-- Fotoğraflar doğrudan PostgreSQL'de tutulur; çok yüksek hacimde nesne depolama çözümüne geçiş değerlendirilebilir.
+NOT
+- Kaynak Excel örneğindeki Müşteri alanı yıldızlarla maskelenmişti. Bu nedenle tam ad-soyadın tamamı yalnızca Excel dosyasında mevcutsa gösterilebilir.
+- Bu ZIP yerel Python sözdizimi kontrolünden geçirilmiştir; Render/Neon üzerinde gerçek deploy ve fotoğraf yükleme testi yapılmamıştır.

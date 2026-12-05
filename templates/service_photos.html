@@ -1,11 +1,32 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="card" style="padding:22px">
-  <h1>Servis Fotoğraf Arşivi</h1>
-  <p>Teknisyenlerin gönderdiği tamamlayıcı ürün fotoğrafları.</p>
-  <form method="get" style="display:flex;gap:8px;max-width:560px;margin:16px 0"><input name="q" value="{{ search }}" placeholder="Fiş numarası veya personel ara" style="flex:1;padding:12px;border-radius:10px;border:1px solid #ccd3df"><button class="btn primary">Ara</button></form>
-  {% if photos %}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">
-  {% for p in photos %}<article style="background:#fff;border:1px solid #e1e6ef;border-radius:14px;padding:12px;overflow:hidden"><a href="/admin/service-photos/{{p.id}}/image" target="_blank"><img src="/admin/service-photos/{{p.id}}/image" alt="Servis fotoğrafı" loading="lazy" style="width:100%;height:180px;object-fit:cover;border-radius:10px"></a><b style="display:block;margin-top:10px">Fiş: {{p.service_number}}</b><div>{{p.full_name}}</div><small>{{p.created_at}}</small></article>{% endfor %}
-  </div>{% else %}<p>Henüz servis fotoğrafı bulunmuyor.</p>{% endif %}
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h1>Servis Fotoğraf Arşivi</h1><p>Teknisyen → tarih → servis şeklinde düzenlenir. Fotoğrafı olmayan servisler de listelenir.</p></div>
+    <a class="btn primary" href="/admin/service-import">＋ Excel Servis Aktar</a>
+  </div>
+  <form method="get" style="display:flex;gap:8px;max-width:620px;margin:16px 0"><input name="q" value="{{ search }}" placeholder="Teknisyen, fiş numarası veya müşteri ara" style="flex:1;padding:12px;border-radius:10px;border:1px solid #ccd3df"><button class="btn primary">Ara</button></form>
+  {% if technicians %}
+    {% for t in technicians %}
+    <details open style="border:1px solid #dce3ef;border-radius:14px;margin:14px 0;background:#fff;overflow:hidden">
+      <summary style="padding:16px;font-weight:700;cursor:pointer;background:#f5f7fb">👤 {{ t.full_name }} <span style="font-weight:400;color:#65718a">— {{ t.days|length }} gün</span></summary>
+      <div style="padding:12px">
+        {% for day in t.days %}
+        <details style="border:1px solid #e3e8f0;border-radius:12px;margin:10px 0;overflow:hidden">
+          <summary style="padding:13px;cursor:pointer;background:#fafbfd"><b>📅 {{ day.date }}</b> <span style="margin-left:12px;color:#4b5870">{{ day.service_count }} servis · {{ day.with_photos }} fotoğraflı servis · {{ day.photo_count }} fotoğraf</span></summary>
+          <div style="padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">
+            {% for s in day.services %}
+            <article style="border:1px solid #e1e6ef;border-radius:10px;padding:12px;background:#fff">
+              <b>Fiş: {{ s.service_number }}</b><div style="margin:5px 0">{{ s.customer_name }}</div>
+              {% if s.photo_count %}<span style="display:inline-block;color:#087443;font-weight:600">✓ {{ s.photo_count }} fotoğraf</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">{% for photo_id in s.photo_ids[:3] %}<a href="/admin/service-photos/{{ photo_id }}/image" target="_blank"><img src="/admin/service-photos/{{ photo_id }}/image" alt="Servis fotoğrafı" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:8px"></a>{% endfor %}</div>{% else %}<span style="display:inline-block;color:#a35a00;font-weight:600">Fotoğraf bekleniyor</span>{% endif %}
+            </article>
+            {% endfor %}
+          </div>
+        </details>
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+  {% else %}<p>Henüz aktarılmış günlük servis bulunmuyor. Önce teknisyen Excel dosyasını aktarın.</p>{% endif %}
 </section>
 {% endblock %}
