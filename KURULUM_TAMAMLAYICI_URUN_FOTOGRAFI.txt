@@ -1,0 +1,38 @@
+BOZTEK - TAMAMLAYICI ÜRÜN FOTOĞRAFI ENTEGRASYONU
+
+Bu paket, yüklediğiniz Adminpanel-main kaynak kodunun üzerine hazırlanmıştır.
+Özellik:
+- Personel Android uygulamasında "Servis Fotoğrafı" menüsü
+- Sabit kategori: Tamamlayıcı Ürün Fotoğrafı
+- Servis/fiş numarası ile JPEG fotoğraf yükleme
+- Aynı servis için birden fazla fotoğraf
+- Yönetim panelinde /admin/service-photos fotoğraf arşivi ve filtre
+
+PAKETTE DEĞİŞEN DOSYALAR
+- app.py
+- templates/base.html
+- templates/service_photos.html (yeni)
+- app/src/main/java/com/boztek/personel/MainActivity.java
+- requirements.txt
+
+YAYINLAMA - ÖNCE YEDEK ALIN
+1. GitHub deposunun mevcut halini ZIP olarak yedekleyin.
+2. Bu paketteki dosyaları depo kökündeki aynı konumlara kopyalayın; tüm projeyi silip baştan yüklemeyin.
+3. requirements.txt dosyasının depo kökünde olduğundan emin olun.
+4. Render Environment içinde mevcut DATABASE_URL tanımının doğru olduğunu doğrulayın. Değerini kimseyle paylaşmayın.
+5. Render'da Manual Deploy ile test edin.
+6. Yönetici oturumu açıkken /admin/service-photos sayfasını kontrol edin.
+7. Android Studio'da projeyi açıp Gradle Sync yapın. Önce test APK oluşturun; test personeliyle fotoğraf yükleyin.
+
+ANDROID SUNUCU ADRESİ
+MainActivity.java içindeki SERVER_URL, kullanıcının doğruladığı canlı panel adresi olan
+https://adminpanel-wvpi.onrender.com olarak ayarlanmıştır.
+
+ÖNEMLİ
+- Bu paket canlı Render'a otomatik yükleme yapmaz.
+- APK derlenmiş değildir.
+- Veritabanı şeması init_db() içinde CREATE TABLE IF NOT EXISTS ile eklenir; yine de deploy öncesi veritabanı yedeği alın.
+- Fotoğraflar ilk sürümde base64 olarak PostgreSQL tablosunda tutulur. Çok sayıda fotoğraf için nesne depolama (S3 uyumlu) daha uygundur.
+- Aron Rotam Excel aktarımı bu pakete dahil değildir.
+- Orijinal arşivdeki vapid_private.pem gibi özel anahtarları GitHub'a yüklemeyin. Daha önce paylaşıldıysa ilgili anahtarı yenileyin.
+- Render'daki SECRET_KEY ve ADMIN_PASSWORD gibi değerleri güçlü ve benzersiz Environment değişkenleriyle yönetin.

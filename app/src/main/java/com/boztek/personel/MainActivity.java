@@ -42,14 +42,16 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     // Render adresini kendi server adresinle değiştir.
-    public static final String SERVER_URL = "https://adminpanel-wvp1.onrender.com";
+    public static final String SERVER_URL = "https://adminpanel-wvpi.onrender.com";
     private static final int REQ_CAMERA = 77;
     private static final int REQ_PHOTO = 88;
+    private static final int REQ_SERVICE_PHOTO = 89;
 
     LinearLayout root;
     SharedPreferences prefs;
     String token = "";
     String selectedPhotoData = "";
+    String selectedServicePhotoData = "";
 
     TextView statusText, nameText, deptText, salaryValue, advanceValue, remainingValue, leaveValue, phoneText, addressText, clockText;
     ImageView avatarView;
@@ -298,11 +300,13 @@ public class MainActivity extends Activity {
         Button nots = menuBtn("Bildirim", BLUE);
         Button leaveReq = menuBtn("İzin Talebi", GREEN);
         Button myQr = menuBtn("Barkodum", Color.rgb(124,58,237));
+        Button servicePhoto = menuBtn("Servis Fotoğrafı", Color.rgb(14,165,233));
         LinearLayout m1 = row(); m1.addView(profileBtn); m1.addView(personnelBtn); menu.addView(m1);
         LinearLayout m0 = row(); m0.addView(refresh); menu.addView(m0);
         LinearLayout m2 = row(); m2.addView(qrEntry); m2.addView(qrExit); menu.addView(m2);
         LinearLayout m3 = row(); m3.addView(adv); m3.addView(nots); menu.addView(m3);
         LinearLayout m4 = row(); m4.addView(leaveReq); m4.addView(myQr); menu.addView(m4);
+        LinearLayout m5 = row(); m5.addView(servicePhoto); menu.addView(m5);
         root.addView(menu);
 
         Button logout = btn("Çıkış Yap", RED);
@@ -319,6 +323,7 @@ public class MainActivity extends Activity {
         nots.setOnClickListener(v -> loadNotifications());
         leaveReq.setOnClickListener(v -> showLeaveRequest());
         myQr.setOnClickListener(v -> loadMyQr());
+        servicePhoto.setOnClickListener(v -> showServicePhotoUpload());
         logout.setOnClickListener(v -> { prefs.edit().clear().apply(); token = ""; showLogin(); });
     }
 
@@ -407,6 +412,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_SERVICE_PHOTO && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try { Uri uri = data.getData(); Bitmap bmp = MediaStore.Images.Media.getBitmap(getContentResolver(), uri);
+                int max = 1400, w = bmp.getWidth(), h = bmp.getHeight(); float scale = Math.min(1f, (float)max / Math.max(w, h));
+                Bitmap small = Bitmap.createScaledBitmap(bmp, Math.max(1,(int)(w*scale)), Math.max(1,(int)(h*scale)), true);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG, 72, bos);
+                selectedServicePhotoData = "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                if (statusText != null) statusText.setText("Fotoğraf hazır. Servis numarasını girip kaydedebilirsin.");
+            } catch (Exception e) { Toast.makeText(this, "Fotoğraf alınamadı", Toast.LENGTH_SHORT).show(); }
+        }
         if (requestCode == REQ_PHOTO && resultCode == RESULT_OK && data != null && data.getData() != null) {
             try {
                 Uri uri = data.getData();
@@ -436,6 +450,30 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception e) { runOnUiThread(() -> statusText.setText("Profil kaydedilemedi: " + e.getMessage())); }
         }).start();
+    }
+
+    void showServicePhotoUpload() {
+        makeRoot(); root.addView(logoView(70));
+        TextView title = text("Tamamlayıcı Ürün Fotoğrafı", 27, WHITE, Typeface.BOLD); title.setGravity(Gravity.CENTER); root.addView(title);
+        LinearLayout card = whiteCard(); EditText serviceNo = input("Servis / fiş numarası", false);
+        TextView hint = text("Aynı servis için bu ekranı tekrar kullanarak birden fazla fotoğraf gönderebilirsin.", 14, MUTED, Typeface.BOLD);
+        Button choose = btn("Fotoğraf Seç", BLUE); Button upload = btn("Servise Fotoğrafı Kaydet", GREEN); Button back = btn("Geri", RED);
+        statusText = text("Fotoğraf seçilmedi.", 14, MUTED, Typeface.BOLD);
+        card.addView(serviceNo); card.addView(hint); card.addView(choose); card.addView(statusText); card.addView(upload); root.addView(card); root.addView(back);
+        choose.setOnClickListener(v -> { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("image/*"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(i, REQ_SERVICE_PHOTO); });
+        upload.setOnClickListener(v -> uploadServicePhoto(serviceNo.getText().toString().trim()));
+        back.setOnClickListener(v -> showPanel());
+    }
+
+    void uploadServicePhoto(String serviceNo) {
+        if (serviceNo.length() == 0) { statusText.setText("Servis/fiş numarasını gir."); return; }
+        if (selectedServicePhotoData.length() == 0) { statusText.setText("Önce fotoğraf seç."); return; }
+        statusText.setText("Fotoğraf yükleniyor...");
+        new Thread(() -> { try {
+            String form = "token=" + enc(token) + "&service_no=" + enc(serviceNo) + "&image_data=" + enc(selectedServicePhotoData);
+            JSONObject o = new JSONObject(httpPost(SERVER_URL + "/api/service-product-photo", form));
+            runOnUiThread(() -> { statusText.setText(o.optString("message", "İşlem tamamlandı")); if (o.optString("status").equals("ok")) { selectedServicePhotoData = ""; Toast.makeText(this, "Servis fotoğrafı kaydedildi", Toast.LENGTH_LONG).show(); } });
+        } catch (Exception e) { runOnUiThread(() -> statusText.setText("Yükleme başarısız: " + e.getMessage())); } }).start();
     }
 
     void showQr(boolean entry) {
