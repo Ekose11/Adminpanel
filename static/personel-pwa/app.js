@@ -97,11 +97,23 @@ async function loadAdvances(){const box=$('advancesList');box.innerHTML='<div cl
 function fillProfile(){$('profilePhone').value=person.phone||'';$('profileAddress').value=person.address||''}
 async function imageData(file){if(!file)return person.photo_data||'';return new Promise((res,rej)=>{const img=new Image(),r=new FileReader();r.onload=()=>img.src=r.result;img.onload=()=>{const max=520,scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};r.onerror=rej;r.readAsDataURL(file)})}
 async function saveProfile(){const b=$('saveProfileBtn');b.disabled=true;$('profileStatus').textContent='Profil kaydediliyor…';try{const photo=await imageData($('profilePhoto').files[0]);const d=await request('/api/employee-profile',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:formBody({token,phone:$('profilePhone').value.trim(),address:$('profileAddress').value.trim(),photo_data:photo})});if(d.status!=='ok')throw new Error(d.message||'Kayıt başarısız');fillPerson(d.person);$('profileStatus').textContent=d.message||'Profil kaydedildi.';toast('Profil güncellendi')}catch(e){$('profileStatus').textContent=e.message}finally{b.disabled=false}}
+async function sendServicePhotos(){
+  const number=$('servicePhotoNumber').value.trim(), files=[...($('servicePhotoFiles').files||[])], btn=$('sendServicePhotosBtn'), status=$('servicePhotoStatus');
+  if(!number){status.textContent='Servis/fiş numarasını girin.';return}
+  if(!files.length){status.textContent='En az bir fotoğraf seçin.';return}
+  if(files.length>10){status.textContent='Bir seferde en fazla 10 fotoğraf seçebilirsiniz.';return}
+  if(files.some(f=>f.size>5*1024*1024)){status.textContent='Her fotoğraf en fazla 5 MB olabilir.';return}
+  btn.disabled=true;status.textContent='Fotoğraflar gönderiliyor…';
+  try{const fd=new FormData();fd.append('token',token);fd.append('service_number',number);files.forEach(f=>fd.append('photos',f));const d=await request('/api/employee/service-photos',{method:'POST',body:fd});status.textContent=d.message||'Fotoğraflar kaydedildi.';toast('Servis fotoğrafları kaydedildi');$('servicePhotoFiles').value='';$('servicePhotoPreview').innerHTML='';}
+  catch(e){status.textContent=e.message;}
+  finally{btn.disabled=false;}
+}
+function previewServicePhotos(){const box=$('servicePhotoPreview');if(!box)return;const files=[...($('servicePhotoFiles').files||[])];box.innerHTML=files.map(f=>{const u=URL.createObjectURL(f);return `<img src="${u}" alt="Seçilen servis fotoğrafı">`}).join('')}
 function logout(){localStorage.removeItem('personel_token');token='';person={};showLogin()}
 function escapeHtml(v){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 
 document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p)showPage(p.dataset.page);const s=e.target.closest('[data-open-scanner]');if(s)openScanner(s.dataset.openScanner)});
-$('loginBtn').onclick=login;$('enablePushBtn').onclick=enablePersonPush;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('refreshBtn').onclick=refresh;$('startScannerBtn').onclick=startScanner;$('stopScannerBtn').onclick=stopScanner;$('sendLeaveBtn').onclick=sendLeave;$('sendAdvanceBtn').onclick=sendAdvance;$('saveProfileBtn').onclick=saveProfile;$('logoutBtn').onclick=logout;
+$('loginBtn').onclick=login;$('enablePushBtn').onclick=enablePersonPush;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('refreshBtn').onclick=refresh;$('startScannerBtn').onclick=startScanner;$('stopScannerBtn').onclick=stopScanner;$('sendLeaveBtn').onclick=sendLeave;$('sendAdvanceBtn').onclick=sendAdvance;$('saveProfileBtn').onclick=saveProfile;$('logoutBtn').onclick=logout;$('sendServicePhotosBtn').onclick=sendServicePhotos;$('servicePhotoFiles').addEventListener('change',previewServicePhotos);
 const today=new Date().toISOString().slice(0,10);$('leaveStart').value=today;$('leaveEnd').value=today;$('bonusMonth').value=today.slice(0,7);$('bonusMonth').addEventListener('change',loadBonuses);
 
 if(token){showApp();refresh()}else showLogin();

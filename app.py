@@ -149,14 +149,11 @@ def init_db():
     q("create table if not exists leaves(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, status text default 'İzinli')")
     q("create table if not exists attendance_logs(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, event_time text not null)")
     q("""create table if not exists service_product_photos(
-        id serial primary key,
-        person_id integer not null references personnel(id) on delete cascade,
-        service_no text not null,
-        category text not null default 'Tamamlayıcı Ürün Fotoğrafı',
-        image_data text not null,
-        created_at text not null
+        id serial primary key, person_id integer not null references personnel(id) on delete cascade,
+        service_number text not null, image_data bytea not null, mime_type text not null,
+        original_name text default '', created_at text not null
     )""")
-    q("create index if not exists idx_service_product_photos_service on service_product_photos(service_no,id desc)")
+    q("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
     q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
     q("create table if not exists leave_requests(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, note text default '', status text default 'Beklemede', created_at text not null)")
     q("create table if not exists notifications(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, message text not null, created_at text not null, is_read integer default 0, audience text default 'personel', archived integer default 0)")
@@ -1297,21 +1294,6 @@ def reports_pdf():
         data.append([r["full_name"], r["department"], str(r["monthly_days"]), str(r["late_entries"]), str(r["early_exits"]), f"{advance:.2f} TL", f"{salary-advance:.2f} TL"])
     return make_pdf_response("aylik_personel_raporu.pdf", "Aylık Personel Raporu", f"Tarih/Saat: {now_str()}", ["Personel", "Bölüm", "Gün", "Geç", "Erken", "Avans", "Kalan Maaş"], data)
 
-@app.route("/admin/service-photos")
-def admin_service_photos():
-    guard = admin_required()
-    if guard: return guard
-    service_no = (request.args.get("service_no") or "").strip()
-    params = ()
-    where = ""
-    if service_no:
-        where = "where sp.service_no ilike %s"
-        params = (f"%{service_no}%",)
-    photos = q("""select sp.id,sp.service_no,sp.category,sp.image_data,sp.created_at,p.full_name
-                 from service_product_photos sp join personnel p on p.id=sp.person_id
-                 """ + where + " order by sp.id desc limit 300", params, fetch=True)
-    return render_template("service_photos.html", title="Tamamlayıcı Ürün Fotoğrafları", photos=photos, service_no=service_no)
-
 # ---------------- API ----------------
 @app.route("/api/health")
 def health():
@@ -1479,32 +1461,6 @@ def api_leave_add():
     notify("İzin onaylandı", f"{count} günlük iznin işlendi.", pid)
     return jsonify({"status": "ok", "person_id": pid, "days_count": count})
 
-@app.route("/api/service-product-photo", methods=["POST"])
-def api_service_product_photo():
-    token = val("token")
-    person = q("select id from personnel where token=%s and active=1", (token,), fetch=True, one=True)
-    if not person:
-        return jsonify({"status":"error", "message":"Geçersiz personel oturumu"}), 401
-    service_no = (request.form.get("service_no") or "").strip()
-    image_data = (request.form.get("image_data") or "").strip()
-    if not service_no or len(service_no) > 80:
-        return jsonify({"status":"error", "message":"Servis/fiş numarası gerekli"}), 400
-    if not image_data.startswith("data:image/jpeg;base64,"):
-        return jsonify({"status":"error", "message":"Yalnızca JPEG fotoğraf kabul edilir"}), 400
-    if len(image_data) > 5_500_000:
-        return jsonify({"status":"error", "message":"Fotoğraf çok büyük. Daha küçük bir fotoğraf seçin."}), 413
-    try:
-        import base64
-        raw = base64.b64decode(image_data.split(",",1)[1], validate=True)
-        if not raw or len(raw) > 4_000_000:
-            raise ValueError("size")
-    except Exception:
-        return jsonify({"status":"error", "message":"Fotoğraf verisi geçersiz"}), 400
-    created_at = now_str()
-    q("insert into service_product_photos(person_id,service_no,category,image_data,created_at) values(%s,%s,%s,%s,%s)",
-      (person["id"], service_no, "Tamamlayıcı Ürün Fotoğrafı", image_data, created_at))
-    return jsonify({"status":"ok", "message":"Fotoğraf servise kaydedildi", "service_no":service_no, "created_at":created_at})
-
 @app.route("/api/employee-login", methods=["GET", "POST"])
 def employee_login():
     u = val("username"); pw = val("password")
@@ -1651,6 +1607,63 @@ def employee_notifications():
         return jsonify({"status": "error", "message": "geçersiz giriş"}), 401
     rows = q("select id,event_type,message,created_at,is_read from notifications where person_id=%s and audience='personel' and archived=0 order by id desc limit 50", (p["id"],), fetch=True)
     return jsonify({"status": "ok", "notifications": rows})
+
+# ---------------- TAMAMLAYICI URUN FOTOGRAFLARI ----------------
+@app.route("/api/employee/service-photos", methods=["GET", "POST"])
+def employee_service_photos():
+    token = request.form.get("token") or request.args.get("token")
+    person_row = q("select id,full_name from personnel where token=%s and active=1", (token,), fetch=True, one=True)
+    if not person_row:
+        return jsonify({"status":"error", "message":"Oturum geçersiz. Yeniden giriş yapın."}), 401
+    if request.method == "GET":
+        items = q("select id,service_number,mime_type,original_name,created_at from service_product_photos where person_id=%s order by id desc limit 50", (person_row["id"],), fetch=True)
+        return jsonify({"status":"ok", "photos":items})
+    service_number = (request.form.get("service_number") or "").strip()
+    files = request.files.getlist("photos")
+    if not service_number:
+        return jsonify({"status":"error", "message":"Servis/fiş numarası zorunludur."}), 400
+    if len(service_number) > 80:
+        return jsonify({"status":"error", "message":"Servis numarası en fazla 80 karakter olabilir."}), 400
+    if not files or len(files) > 10:
+        return jsonify({"status":"error", "message":"Bir seferde 1-10 fotoğraf seçin."}), 400
+    allowed = {"image/jpeg", "image/png", "image/webp"}
+    saved = 0
+    for f in files:
+        mime = (f.mimetype or "").lower()
+        if mime not in allowed:
+            return jsonify({"status":"error", "message":"Yalnızca JPG, PNG veya WEBP fotoğrafları kabul edilir."}), 400
+        data = f.read(5 * 1024 * 1024 + 1)
+        if not data or len(data) > 5 * 1024 * 1024:
+            return jsonify({"status":"error", "message":"Her fotoğraf en fazla 5 MB olabilir."}), 400
+        # Gerçek dosya imzasını kontrol et; yalnızca MIME başlığına güvenme.
+        valid = ((mime == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
+                 (mime == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
+                 (mime == "image/webp" and len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
+        if not valid:
+            return jsonify({"status":"error", "message":"Fotoğraf dosyası doğrulanamadı."}), 400
+        q("insert into service_product_photos(person_id,service_number,image_data,mime_type,original_name,created_at) values(%s,%s,%s,%s,%s,%s)",
+          (person_row["id"], service_number, data, mime, (f.filename or "fotoğraf")[:180], now_str()))
+        saved += 1
+    return jsonify({"status":"ok", "message":f"{saved} fotoğraf servis kaydına eklendi.", "count":saved})
+
+@app.route("/admin/service-photos")
+def admin_service_photos():
+    guard = admin_required()
+    if guard: return guard
+    term = (request.args.get("q") or "").strip()[:80]
+    if term:
+        photos = q("select s.id,s.service_number,s.person_id,p.full_name,s.mime_type,s.original_name,s.created_at from service_product_photos s join personnel p on p.id=s.person_id where s.service_number ilike %s or p.full_name ilike %s order by s.id desc limit 300", ("%"+term+"%", "%"+term+"%"), fetch=True)
+    else:
+        photos = q("select s.id,s.service_number,s.person_id,p.full_name,s.mime_type,s.original_name,s.created_at from service_product_photos s join personnel p on p.id=s.person_id order by s.id desc limit 300", fetch=True)
+    return render_template("service_photos.html", photos=photos, search=term)
+
+@app.route("/admin/service-photos/<int:photo_id>/image")
+def admin_service_photo_image(photo_id):
+    guard = admin_required()
+    if guard: return guard
+    item = q("select image_data,mime_type from service_product_photos where id=%s", (photo_id,), fetch=True, one=True)
+    if not item: return "Fotoğraf bulunamadı", 404
+    return Response(bytes(item["image_data"]), mimetype=item["mime_type"], headers={"Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"})
 
 # ---------------- PERSONEL PWA / iOS SAFARI ----------------
 @app.route("/personel")

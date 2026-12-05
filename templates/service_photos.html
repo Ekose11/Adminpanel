@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero"><div><div class="eyebrow">BOZTEK • SERVİS KAYITLARI</div><h1>Tamamlayıcı Ürün Fotoğrafları</h1><p>Personellerin servis/fiş numarasıyla gönderdiği fotoğraflar</p></div></section>
-<div class="card"><form method="get" class="form-grid"><div class="field"><label>Servis / Fiş Numarası</label><input name="service_no" value="{{ service_no }}" placeholder="Numaraya göre ara"></div><div style="display:flex;align-items:end;gap:8px"><button class="btn" type="submit">Ara</button><a class="btn secondary" href="/admin/service-photos">Temizle</a></div></form></div>
-<div class="card"><div class="card-head"><h2>Fotoğraf Arşivi</h2><span>{{ photos|length }} kayıt (en son 300)</span></div>
-{% if photos %}<div class="business-grid">{% for p in photos %}<article class="business-card" style="display:block"><img src="{{ p.image_data }}" alt="Tamamlayıcı ürün fotoğrafı" style="width:100%;max-height:260px;object-fit:contain;border-radius:16px;background:#020617"><h3 style="margin-top:12px">Fiş: {{ p.service_no }}</h3><p>{{ p.full_name }} • {{ p.created_at }}</p><span class="pill ok">{{ p.category }}</span></article>{% endfor %}</div>{% else %}<p class="muted">Henüz fotoğraf kaydı bulunmuyor.</p>{% endif %}</div>
+<section class="card" style="padding:22px">
+  <h1>Servis Fotoğraf Arşivi</h1>
+  <p>Teknisyenlerin gönderdiği tamamlayıcı ürün fotoğrafları.</p>
+  <form method="get" style="display:flex;gap:8px;max-width:560px;margin:16px 0"><input name="q" value="{{ search }}" placeholder="Fiş numarası veya personel ara" style="flex:1;padding:12px;border-radius:10px;border:1px solid #ccd3df"><button class="btn primary">Ara</button></form>
+  {% if photos %}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">
+  {% for p in photos %}<article style="background:#fff;border:1px solid #e1e6ef;border-radius:14px;padding:12px;overflow:hidden"><a href="/admin/service-photos/{{p.id}}/image" target="_blank"><img src="/admin/service-photos/{{p.id}}/image" alt="Servis fotoğrafı" loading="lazy" style="width:100%;height:180px;object-fit:cover;border-radius:10px"></a><b style="display:block;margin-top:10px">Fiş: {{p.service_number}}</b><div>{{p.full_name}}</div><small>{{p.created_at}}</small></article>{% endfor %}
+  </div>{% else %}<p>Henüz servis fotoğrafı bulunmuyor.</p>{% endif %}
+</section>
 {% endblock %}
