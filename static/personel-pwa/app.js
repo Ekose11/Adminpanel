@@ -39,7 +39,7 @@ async function updatePushState(){
 }
 
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
-async function request(path,opts={}){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);let r;try{r=await fetch(API+path,{cache:'no-store',signal:controller.signal,...opts})}finally{clearTimeout(timer)};const text=await r.text();let data;try{data=JSON.parse(text)}catch{throw new Error('Sunucu geçersiz cevap verdi')}if(!r.ok)throw new Error(data.message||'Sunucu hatası');return data}
+async function request(path,opts={}){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);let r;try{r=await fetch(API+path,{cache:'no-store',credentials:'same-origin',signal:controller.signal,...opts})}catch(e){if(e.name==='AbortError')throw new Error('Sunucu 20 saniyede yanıt vermedi. Bağlantıyı kontrol edip yeniden deneyin.');throw new Error('Sunucuya bağlanılamadı: '+(e.message||'Ağ hatası'))}finally{clearTimeout(timer)};const text=await r.text();let data;try{data=JSON.parse(text)}catch{throw new Error('Servis API geçerli JSON döndürmedi (HTTP '+r.status+'). Render günlük kayıtlarını kontrol edin.')}if(!r.ok)throw new Error(data.message||('Sunucu hatası (HTTP '+r.status+')'));return data}
 function showLogin(){stopScanner();$('loginView').classList.remove('hidden');$('appView').classList.add('hidden')}
 function showApp(){ $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');showPage('homePage');startNotificationPolling();updatePushState() }
 function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id!=='scannerPage')stopScanner();if(id==='notificationsPage')loadNotifications();if(id==='advancesPage'){loadAdvanceRequests();loadAdvances();}if(id==='profilePage')fillProfile();if(id==='bonusPage')loadBonuses();if(id==='servicePhotoPage')loadServiceJobs()}
@@ -99,9 +99,17 @@ async function imageData(file){if(!file)return person.photo_data||'';return new 
 async function saveProfile(){const b=$('saveProfileBtn');b.disabled=true;$('profileStatus').textContent='Profil kaydediliyor…';try{const photo=await imageData($('profilePhoto').files[0]);const d=await request('/api/employee-profile',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:formBody({token,phone:$('profilePhone').value.trim(),address:$('profileAddress').value.trim(),photo_data:photo})});if(d.status!=='ok')throw new Error(d.message||'Kayıt başarısız');fillPerson(d.person);$('profileStatus').textContent=d.message||'Profil kaydedildi.';toast('Profil güncellendi')}catch(e){$('profileStatus').textContent=e.message}finally{b.disabled=false}}
 async function loadServiceJobs(){
  const sel=$('servicePhotoNumber'),status=$('servicePhotoStatus'),btn=$('sendServicePhotosBtn');
- if(!sel)return; sel.innerHTML='<option value="">Servisler yükleniyor…</option>';btn.disabled=true;
- try{const d=await request('/api/employee/services?token='+encodeURIComponent(token));const rows=d.services||[];sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const customer=(x.customer_name||'Müşteri adı Excel’de bulunamadı').trim();const label=`Fiş: ${x.service_number} • Müşteri: ${customer}`;return `<option value="${escapeHtml(x.service_number)}">${escapeHtml(label)}</option>`}).join('');status.textContent=rows.length?rows.length+' günlük servis yüklendi.':'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';}
- catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent=e.message;}
+ if(!sel||!status)return;
+ sel.innerHTML='<option value="">Servisler yükleniyor…</option>';if(btn)btn.disabled=true;
+ status.textContent='Günlük servis listeniz sunucudan alınıyor…';
+ try{
+   if(!token)throw new Error('Oturum anahtarı bulunamadı. Çıkış yapıp yeniden giriş yapın.');
+   const d=await request('/api/employee/services?token='+encodeURIComponent(token));
+   if(d.status!=='ok')throw new Error(d.message||'Servis listesi alınamadı.');
+   const rows=Array.isArray(d.services)?d.services:[];
+   sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const customer=(x.customer_name||'Müşteri adı Excel’de bulunamadı').trim();const label=`Fiş: ${x.service_number} • Müşteri: ${customer}`;return `<option value="${escapeHtml(x.service_number)}">${escapeHtml(label)}</option>`}).join('');
+   status.textContent=rows.length?rows.length+' günlük servis yüklendi.':'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';
+ }catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent=e.message||'Servis listesi yüklenemedi.';console.error('Teknisyen servis listesi hatası:',e);}
  updateServicePhotoButton();
 }
 function updateServicePhotoButton(){const b=$('sendServicePhotosBtn');if(b)b.disabled=!($('servicePhotoNumber')?.value&&$('servicePhotoFiles')?.files?.length);}

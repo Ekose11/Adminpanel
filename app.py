@@ -1776,7 +1776,9 @@ def admin_service_photo_image(photo_id):
 @app.route("/personel/")
 @app.route("/personel/login")
 def personel_pwa():
-    return render_template("personel_pwa.html")
+    response = app.make_response(render_template("personel_pwa.html"))
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
 
 @app.route("/manifest.json")
 @app.route("/personel/manifest.webmanifest")
