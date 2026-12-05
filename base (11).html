@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ title or 'Personel Sistemi' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <meta name="theme-color" content="#07111f">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/boztek-premium.css') }}?v=4"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-professional.css") }}?v=5"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-pro-v7.css") }}?v=7"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-safe-v9.css") }}?v=9"></head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-logo">◆</div><div><b>Personel</b><span>Sistemi</span></div></div>
+    <nav class="nav">
+      <a href="/admin/dashboard">📊 Dashboard</a>
+      <a href="/admin/personnel">👥 Personeller</a>
+      <a href="/admin/personnel-cards">💼 Kartvizitler</a>
+      <a href="/admin/service-photos">📷 Servis Fotoğraf Arşivi</a>
+      <a href="/admin/qr-cards">🔳 Tek QR</a>
+      <a href="/admin/attendance">🟢 Giriş Çıkış</a>
+            <a href="/admin/monthly-puantaj">📋 Ay Sonu Maaş</a>
+            <a href="/admin/missing-qr">⚠️ Eksik QR Kontrol</a>
+      <a href="/admin/leaves">📅 İzinler</a>
+      <a href="/admin/leave-requests">📝 İzin Talepleri {% if leave_badge %}<span id="leaveBadge" class="nav-badge">{{leave_badge}}</span>{% endif %}</a>
+      <a href="/admin/advance-requests">💳 Avans Talepleri {% if advance_badge %}<span id="advanceBadge" class="nav-badge">{{advance_badge}}</span>{% endif %}</a>
+      <a href="/admin/advances">💸 Avanslar</a>
+
+      <a href="/admin/notifications">🔔 Bildirimler {% if notification_badge %}<span id="notificationBadge" class="nav-badge">{{notification_badge}}</span>{% endif %}</a>
+      <a href="/admin/reports">📄 Aylık Rapor</a>
+      <a href="/admin/logout">🚪 Çıkış</a>
+    </nav>
+  </aside>
+  <main class="main"><button id="enableAdminPushBtn" class="btn ghost" type="button" style="float:right;margin:0 0 10px 10px">🔔 Patron bildirimlerini aç</button>
+    {% with messages=get_flashed_messages() %}{% for m in messages %}<div class="flash">{{m}}</div>{% endfor %}{% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<audio id="adminNotifySound" preload="auto"><source src="data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YRAAAACAgICAgICAgICAgICAgA==" type="audio/wav"></audio>
+<script>
+(function(){
+ const b64ToUint=s=>{const pad='='.repeat((4-s.length%4)%4),raw=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))};
+ async function enableAdminPush(){
+   if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))return;
+   try{
+     const reg=await navigator.serviceWorker.register('/admin-push-sw.js',{scope:'/'});
+     if(Notification.permission==='default')await Notification.requestPermission();
+     if(Notification.permission!=='granted')return;
+     const key=await fetch('/api/push/public-key').then(r=>r.json());
+     let sub=await reg.pushManager.getSubscription();
+     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToUint(key.public_key)});
+     await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audience:'admin',subscription:sub.toJSON()})});
+   }catch(e){console.warn('Push etkinleştirilemedi',e)}
+ }
+ let lastId=Number(localStorage.getItem('admin_last_attendance_id')||0),first=true;
+ function badge(id,n){let el=document.getElementById(id);if(n>0){if(!el){el=document.createElement('span');el.id=id;el.className='nav-badge';const map={leaveBadge:'/admin/leave-requests',advanceBadge:'/admin/advance-requests',notificationBadge:'/admin/notifications'};document.querySelector('a[href="'+map[id]+'"]')?.appendChild(el)}el.textContent=n}else el?.remove()}
+ function beep(){try{const C=window.AudioContext||window.webkitAudioContext,c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=900;g.gain.value=.09;o.start();g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.3);o.stop(c.currentTime+.3)}catch(e){}}
+ async function feed(){if(document.hidden)return;try{const d=await fetch('/api/admin/live-feed?after_id='+lastId,{cache:'no-store'}).then(r=>r.json());for(const x of d.events||[]){lastId=Math.max(lastId,Number(x.id));if(!first){beep();window.dispatchEvent(new CustomEvent('attendance-live',{detail:x}))}}localStorage.setItem('admin_last_attendance_id',lastId)}catch(e){}first=false}
+ async function badges(){if(document.hidden)return;try{const d=await fetch('/api/admin/live-status',{cache:'no-store'}).then(r=>r.json());badge('leaveBadge',d.leave_count);badge('advanceBadge',d.advance_count);badge('notificationBadge',d.notification_count)}catch(e){}}
+ document.getElementById('enableAdminPushBtn')?.addEventListener('click',enableAdminPush); feed(); badges();
+ setInterval(feed,15000);setInterval(badges,45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){feed();badges()}});
+})();
+</script>
+<!-- phone-status-sync-fix -->
+<script>
+(function () {
+  const FIX_VERSION = 'qr-status-sync-v2';
+  function bust(url) {
+    const u = new URL(url, window.location.origin);
+    u.searchParams.set('_sync', FIX_VERSION);
+    u.searchParams.set('_t', Date.now().toString());
+    return u.pathname + '?' + u.searchParams.toString();
+  }
+  async function refreshPuantaj() {
+    document.querySelectorAll('[data-puantaj-url], a[href*="puantaj"], a[href*="attendance"], a[href*="status"]').forEach(el => {
+      if (el.dataset && el.dataset.puantajUrl) el.dataset.puantajUrl = bust(el.dataset.puantajUrl);
+    });
+    try {
+      const res = await fetch(bust('/api/personel/puantaj'), {cache:'no-store', credentials:'same-origin'});
+      if (!res.ok) return;
+      const data = await res.json();
+      window.dispatchEvent(new CustomEvent('puantaj:updated', {detail:data}));
+    } catch(e) {}
+  }
+  window.addEventListener('focus', refreshPuantaj);
+  window.addEventListener('pageshow', refreshPuantaj);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPuantaj(); });
+  setInterval(() => { if (!document.hidden) refreshPuantaj(); }, 60000);
+})();
+</script>
+
+<script src="../salary_puantaj_live_sync.js?v=3"></script><script src="../yillik_izin_puantaj.js?v=2"></script>
+</body></html>

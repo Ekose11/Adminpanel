@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block content %}<section class="hero"><div><div class="eyebrow">Tek QR</div><h1>Ortak QR Kartı</h1><p>Bütün personel aynı QR'ı okutur. Personel kimliği uygulamadaki giriş hesabından gelir.</p></div></section><div class="card center"><h2>Servis Giriş / Çıkış QR</h2><img class="big-qr" src="https://api.qrserver.com/v1/create-qr-code/?size=320x320&data={{token}}" alt="Tek QR"><p class="muted">Kod: {{token}}</p><button class="btn" onclick="window.print()">QR Çıktı Al</button></div>{% endblock %}
+{% extends "base.html" %}{% block content %}<section class="hero"><div><div class="eyebrow">İzin</div><h1>İzinler</h1><p>İzin günleri puantajda gelmedi olarak kesilmez.</p></div></section><div class="card"><form method="post" class="form-grid"><div class="field"><label>Personel</label><select name="person_id">{% for p in people %}<option value="{{p.id}}">{{p.full_name}} - Kalan {{p.annual_leave_remaining}}</option>{% endfor %}</select></div><div class="field"><label>Başlangıç</label><input name="start_date" type="date" required></div><div class="field"><label>Bitiş</label><input name="end_date" type="date" required></div><button class="btn">İzin Ekle</button></form></div><div class="card"><table class="table"><tr><th>Personel</th><th>Tarih</th><th>Gün</th><th>Durum</th></tr>{% for r in rows %}<tr><td>{{r.full_name}}</td><td>{{r.start_date}} - {{r.end_date}}</td><td>{{r.days_count}}</td><td>{{r.status}}</td></tr>{% endfor %}</table></div>{% endblock %}
 
 <!-- phone-status-sync-fix -->
 <script>
@@ -27,7 +27,7 @@
   setInterval(() => { if (!document.hidden) refreshPuantaj(); }, 60000);
 })();
 </script>
-<script src="salary_puantaj_live_sync.js?v=3"></script><script src="yillik_izin_puantaj.js?v=2"></script>
+<script src="../salary_puantaj_live_sync.js?v=3"></script><script src="../yillik_izin_puantaj.js?v=2"></script>
 <!-- BOZTEK-MAAS-OZETI-V3 -->
 <div class="net-pay-box" style="margin:16px 0">
   <div style="font-size:.9rem;opacity:.8">AY SONU ÖDENECEK NET</div>

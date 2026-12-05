@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#071426">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Personel">
+  <title>Personel Mobil</title>
+  <link rel="manifest" href="/personel/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/personel-pwa/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/personel-pwa/app.css">
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <main id="loginView" class="screen login-screen">
+    <section class="login-card">
+      <img class="logo" src="/static/personel-pwa/icons/icon-192.png" alt="Logo">
+      <p class="eyebrow">PERSONEL SİSTEMİ</p>
+      <h1>Güvenli Giriş</h1>
+      <p class="muted">Kullanıcı bilgilerinizle sisteme giriş yapın.</p>
+      <label>Kullanıcı adı<input id="username" autocomplete="username" placeholder="Kullanıcı adı"></label>
+      <label>Şifre<input id="password" type="password" autocomplete="current-password" placeholder="Şifre"></label>
+      <button id="loginBtn" class="btn primary">Giriş Yap</button>
+      <p id="loginStatus" class="status"></p>
+    </section>
+  </main>
+
+  <main id="appView" class="screen hidden">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">PERSONEL PANELİ</p>
+        <h2 id="welcomeName">Hoş geldiniz</h2>
+      </div>
+      <button id="refreshBtn" class="icon-btn" aria-label="Yenile">↻</button>
+    </header>
+
+    <section id="homePage" class="page active">
+      <article class="profile-card">
+        <img id="avatar" class="avatar" src="/static/personel-pwa/icons/icon-192.png" alt="Profil">
+        <div><h3 id="fullName">-</h3><p id="department">-</p><span id="serverState" class="pill online">● Bağlı</span></div>
+      </article>
+      <button id="enablePushBtn" class="btn ghost" type="button">🔔 Telefon bildirimlerini etkinleştir</button>
+      <p id="pushStatus" class="status center"></p>
+
+      <div class="stats-grid">
+        <article class="stat"><span>Kalan İzin</span><strong id="leaveValue">0 gün</strong></article>
+        <article class="stat"><span>Kalan Maaş</span><strong id="remainingSalary">0 TL</strong></article>
+        <article class="stat"><span>Toplam Avans</span><strong id="totalAdvance">0 TL</strong></article>
+        <article class="stat"><span>Aylık Prim</span><strong id="monthlyBonus">0 TL</strong></article>
+      </div>
+
+      <h3 class="section-title">Hızlı İşlemler</h3>
+      <div class="action-grid">
+        <button class="action green" data-open-scanner="entry"><span>↳</span><b>QR Giriş</b><small>Tek okuma</small></button>
+        <button class="action red" data-open-scanner="exit"><span>↰</span><b>QR Çıkış</b><small>Tek okuma</small></button>
+        <button class="action blue" data-page="leavePage"><span>✎</span><b>İzin İsteği</b><small>Talep oluştur</small></button>
+        <button class="action orange" data-page="notificationsPage"><span>●</span><b>Bildirimler <em id="personNotificationBadge" class="mini-badge hidden">0</em></b><small>Son gelişmeler</small></button>
+      </div>
+    </section>
+
+    <section id="scannerPage" class="page">
+      <div class="page-head"><button class="back" data-page="homePage">‹</button><div><p class="eyebrow">HIZLI QR</p><h2 id="scannerTitle">QR Giriş</h2></div></div>
+      <article class="scanner-card">
+        <div id="reader"></div>
+        <div id="scannerOverlay" class="scanner-overlay"><div class="scan-frame"></div><p>QR kodu çerçevenin içine getirin</p></div>
+      </article>
+      <p id="scannerStatus" class="status center">Kamera hazırlanıyor…</p>
+      <button id="startScannerBtn" class="btn primary">Kamerayı Başlat</button>
+      <button id="stopScannerBtn" class="btn ghost">Kamerayı Kapat</button>
+    </section>
+
+    <section id="leavePage" class="page">
+      <div class="page-head"><button class="back" data-page="homePage">‹</button><div><p class="eyebrow">İZİN İŞLEMLERİ</p><h2>İzin Talebi</h2></div></div>
+      <article class="form-card">
+        <label>Başlangıç tarihi<input id="leaveStart" type="date"></label>
+        <label>Bitiş tarihi<input id="leaveEnd" type="date"></label>
+        <label>İzin türü<select id="leaveType"><option>Yıllık İzin</option><option>Mazeret İzni</option><option>Sağlık İzni</option><option>Ücretsiz İzin</option></select></label>
+        <label>Açıklama<textarea id="leaveNote" rows="4" placeholder="Kısa açıklama"></textarea></label>
+        <button id="sendLeaveBtn" class="btn primary">Talebi Gönder</button>
+        <p id="leaveStatus" class="status"></p>
+      </article>
+    </section>
+
+    <section id="notificationsPage" class="page">
+      <div class="page-head"><button class="back" data-page="homePage">‹</button><div><p class="eyebrow">GÜNCEL</p><h2>Bildirimler</h2></div></div>
+      <div id="notificationsList" class="list"><div class="empty">Bildirimler yükleniyor…</div></div>
+    </section>
+
+    <section id="advancesPage" class="page">
+      <div class="page-head"><button class="back" data-page="homePage">‹</button><div><p class="eyebrow">FİNANS</p><h2>Avans Talebi</h2></div></div>
+      <article class="form-card">
+        <label>Talep edilen tutar<input id="advanceAmount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Örn. 5000"></label>
+        <label>Açıklama<textarea id="advanceNote" rows="3" placeholder="Avans talebi açıklaması"></textarea></label>
+        <button id="sendAdvanceBtn" class="btn primary">Avans Talebi Gönder</button>
+        <p id="advanceStatus" class="status"></p>
+      </article>
+      <h3 class="section-title">Talep Geçmişi</h3>
+      <div id="advanceRequestsList" class="list"><div class="empty">Talepler yükleniyor…</div></div>
+      <h3 class="section-title">Onaylanan Avanslar</h3>
+      <div id="advancesList" class="list"><div class="empty">Avanslar yükleniyor…</div></div>
+    </section>
+
+
+    <section id="bonusPage" class="page">
+      <article class="form-card"><label>Ay seçin<input id="bonusMonth" type="month"></label><div class="mini-total"><span>Aylık toplam</span><strong id="bonusTotal">0 TL</strong></div></article>
+      <div id="bonusList" class="list"><div class="empty">Primler yükleniyor…</div></div>
+    </section>
+    <section id="profilePage" class="page">
+      <div class="page-head"><button class="back" data-page="homePage">‹</button><div><p class="eyebrow">HESABIM</p><h2>Profil</h2></div></div>
+      <article class="form-card">
+        <label>Telefon<input id="profilePhone" inputmode="tel" placeholder="Telefon"></label>
+        <label>Adres<textarea id="profileAddress" rows="3" placeholder="Adres"></textarea></label>
+        <label>Profil fotoğrafı<input id="profilePhoto" type="file" accept="image/*"></label>
+        <button id="saveProfileBtn" class="btn primary">Profili Kaydet</button>
+        <button id="logoutBtn" class="btn danger">Çıkış Yap</button>
+        <p id="profileStatus" class="status"></p>
+      </article>
+    </section>
+
+    <nav class="bottom-nav five">
+      <button class="active" data-page="homePage"><span>⌂</span>Ana Sayfa</button>
+      <button data-page="leavePage"><span>✎</span>İzin</button>
+      <button data-page="advancesPage"><span>₺</span>Avans</button>
+      <button data-page="bonusPage"><span>★</span>Prim</button>
+      <button data-page="profilePage"><span>○</span>Profil</button>
+    </nav>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha512-r6rDA7W6ZeQhvl8S7yRVQUKVHdexq+GAlNkNNqVC7YyIV+NwqCTJe2hDWCiffTyRNOeGEzRRJ9ifvRm/HCzGYg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="/static/personel-pwa/app.js"></script>
+
+<!-- phone-status-sync-fix -->
+<script>
+(function () {
+  const FIX_VERSION = 'qr-status-sync-v2';
+  function bust(url) {
+    const u = new URL(url, window.location.origin);
+    u.searchParams.set('_sync', FIX_VERSION);
+    u.searchParams.set('_t', Date.now().toString());
+    return u.pathname + '?' + u.searchParams.toString();
+  }
+  async function refreshPuantaj() {
+    document.querySelectorAll('[data-puantaj-url], a[href*="puantaj"], a[href*="attendance"], a[href*="status"]').forEach(el => {
+      if (el.dataset && el.dataset.puantajUrl) el.dataset.puantajUrl = bust(el.dataset.puantajUrl);
+    });
+    try {
+      const res = await fetch(bust('/api/personel/puantaj'), {cache:'no-store', credentials:'same-origin'});
+      if (!res.ok) return;
+      const data = await res.json();
+      window.dispatchEvent(new CustomEvent('puantaj:updated', {detail:data}));
+    } catch(e) {}
+  }
+  window.addEventListener('focus', refreshPuantaj);
+  window.addEventListener('pageshow', refreshPuantaj);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPuantaj(); });
+  setInterval(() => { if (!document.hidden) refreshPuantaj(); }, 60000);
+})();
+</script>
+
+<script src="../salary_puantaj_live_sync.js?v=3"></script><script src="../yillik_izin_puantaj.js?v=2"></script>
+<!-- BOZTEK-MAAS-OZETI-V3 -->
+<div class="net-pay-box" style="margin:16px 0">
+  <div style="font-size:.9rem;opacity:.8">AY SONU ÖDENECEK NET</div>
+  <div class="value" data-salary-payable>Hesaplanıyor...</div>
+</div>
+</body>
+</html>

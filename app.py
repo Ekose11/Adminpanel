@@ -148,6 +148,16 @@ def init_db():
         pass
     q("create table if not exists leaves(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, status text default 'İzinli')")
     q("create table if not exists attendance_logs(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, event_time text not null)")
+    q("""create table if not exists service_product_photos(
+        id serial primary key,
+        person_id integer not null references personnel(id) on delete cascade,
+        service_no text not null,
+        category text not null default 'Tamamlayıcı Ürün Fotoğrafı',
+        image_data text not null,
+        created_at text not null
+    )""")
+    q("create index if not exists idx_service_product_photos_service on service_product_photos(service_no,id desc)")
+    q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
     q("create table if not exists leave_requests(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, note text default '', status text default 'Beklemede', created_at text not null)")
     q("create table if not exists notifications(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, message text not null, created_at text not null, is_read integer default 0, audience text default 'personel', archived integer default 0)")
     q("""create table if not exists push_subscriptions(
@@ -1287,6 +1297,21 @@ def reports_pdf():
         data.append([r["full_name"], r["department"], str(r["monthly_days"]), str(r["late_entries"]), str(r["early_exits"]), f"{advance:.2f} TL", f"{salary-advance:.2f} TL"])
     return make_pdf_response("aylik_personel_raporu.pdf", "Aylık Personel Raporu", f"Tarih/Saat: {now_str()}", ["Personel", "Bölüm", "Gün", "Geç", "Erken", "Avans", "Kalan Maaş"], data)
 
+@app.route("/admin/service-photos")
+def admin_service_photos():
+    guard = admin_required()
+    if guard: return guard
+    service_no = (request.args.get("service_no") or "").strip()
+    params = ()
+    where = ""
+    if service_no:
+        where = "where sp.service_no ilike %s"
+        params = (f"%{service_no}%",)
+    photos = q("""select sp.id,sp.service_no,sp.category,sp.image_data,sp.created_at,p.full_name
+                 from service_product_photos sp join personnel p on p.id=sp.person_id
+                 """ + where + " order by sp.id desc limit 300", params, fetch=True)
+    return render_template("service_photos.html", title="Tamamlayıcı Ürün Fotoğrafları", photos=photos, service_no=service_no)
+
 # ---------------- API ----------------
 @app.route("/api/health")
 def health():
@@ -1453,6 +1478,32 @@ def api_leave_add():
     q("update personnel set annual_leave_used=annual_leave_used+%s, annual_leave_remaining=annual_leave_remaining-%s where id=%s", (count, count, pid))
     notify("İzin onaylandı", f"{count} günlük iznin işlendi.", pid)
     return jsonify({"status": "ok", "person_id": pid, "days_count": count})
+
+@app.route("/api/service-product-photo", methods=["POST"])
+def api_service_product_photo():
+    token = val("token")
+    person = q("select id from personnel where token=%s and active=1", (token,), fetch=True, one=True)
+    if not person:
+        return jsonify({"status":"error", "message":"Geçersiz personel oturumu"}), 401
+    service_no = (request.form.get("service_no") or "").strip()
+    image_data = (request.form.get("image_data") or "").strip()
+    if not service_no or len(service_no) > 80:
+        return jsonify({"status":"error", "message":"Servis/fiş numarası gerekli"}), 400
+    if not image_data.startswith("data:image/jpeg;base64,"):
+        return jsonify({"status":"error", "message":"Yalnızca JPEG fotoğraf kabul edilir"}), 400
+    if len(image_data) > 5_500_000:
+        return jsonify({"status":"error", "message":"Fotoğraf çok büyük. Daha küçük bir fotoğraf seçin."}), 413
+    try:
+        import base64
+        raw = base64.b64decode(image_data.split(",",1)[1], validate=True)
+        if not raw or len(raw) > 4_000_000:
+            raise ValueError("size")
+    except Exception:
+        return jsonify({"status":"error", "message":"Fotoğraf verisi geçersiz"}), 400
+    created_at = now_str()
+    q("insert into service_product_photos(person_id,service_no,category,image_data,created_at) values(%s,%s,%s,%s,%s)",
+      (person["id"], service_no, "Tamamlayıcı Ürün Fotoğrafı", image_data, created_at))
+    return jsonify({"status":"ok", "message":"Fotoğraf servise kaydedildi", "service_no":service_no, "created_at":created_at})
 
 @app.route("/api/employee-login", methods=["GET", "POST"])
 def employee_login():

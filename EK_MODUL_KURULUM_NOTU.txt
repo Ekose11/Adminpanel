@@ -1,0 +1,29 @@
+BOZTEK - TAMAMLAYICI ÜRÜN FOTOĞRAFI MODÜLÜ (HAZIRLIK PAKETİ)
+
+Eklenenler:
+- Android personel uygulamasına 'Servis Fotoğrafı' menüsü.
+- Personel servis/fiş numarası girerek JPEG fotoğraf yükleyebilir.
+- Aynı servis numarasına birden fazla fotoğraf kaydedilebilir.
+- Sunucuda personel ID, servis/fiş numarası, kategori ve zaman damgası tutulur.
+- Yönetim paneline /admin/service-photos fotoğraf arşivi ve servis numarası filtresi eklendi.
+- Kategori sabittir: Tamamlayıcı Ürün Fotoğrafı.
+
+ÖNEMLİ SINIRLAR:
+- Bu ZIP kaynak kod değişikliğidir; Render sunucusuna otomatik dağıtım yapmaz.
+- Canlı veritabanına bağlanılarak test edilmedi. Önce test/staging ortamında denenmelidir.
+- Fotoğraflar ilk sürümde PostgreSQL içinde base64 metin olarak saklanır. Çok sayıda/yüksek çözünürlüklü fotoğraf birikirse veritabanı büyür. Üretim ölçeğinde S3 uyumlu nesne depolama gibi bir servis tercih edilmelidir.
+- Android uygulamasının APK'sı derlenmedi; Android Studio'da açıp derlemek gerekir.
+- Aron Rotam Excel aktarımının sütun eşlemesi için gerçek, kişisel verileri temizlenmiş örnek Excel dosyası gereklidir. Bu pakette Excel aktarımı henüz canlı sisteme eklenmemiştir.
+
+YAYIN ÖNCESİ:
+1. Projeyi yedekleyin ve staging/test Render servisine deploy edin.
+2. Veritabanı yedeği alın. Uygulama açılırken init_db() yeni tabloyu oluşturur; mevcut tablolara zarar vermemelidir.
+3. Personel uygulamasını Android Studio'da açın, SERVER_URL değerinin onaylanan Render adresi olduğunu doğrulayın.
+4. Uygulamayı test APK olarak derleyip önce test personeliyle deneyin.
+5. Personel giriş yaparak Servis Fotoğrafı > servis/fiş numarası > fotoğraf seç > kaydet adımlarını deneyin.
+6. Yönetici girişiyle /admin/service-photos sayfasında kaydı kontrol edin.
+7. Testler başarılı olmadan mevcut canlı servisin üzerine dağıtım yapmayın.
+
+GÜVENLİK:
+- ZIP'i paylaşmadan önce .env, şifreler, API anahtarları ve özel anahtarları dışarıda bırakın.
+- Projedeki eski varsayılan SECRET_KEY ve yönetici parola ayarlarını Render Environment üzerinden güçlü, benzersiz değerlerle değiştirin. Kaynak koddaki varsayılanlar canlı ortamda kullanılmamalıdır.
