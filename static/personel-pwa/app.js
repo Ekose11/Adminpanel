@@ -99,9 +99,15 @@ async function imageData(file){if(!file)return person.photo_data||'';return new 
 async function saveProfile(){const b=$('saveProfileBtn');b.disabled=true;$('profileStatus').textContent='Profil kaydediliyor…';try{const photo=await imageData($('profilePhoto').files[0]);const d=await request('/api/employee-profile',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:formBody({token,phone:$('profilePhone').value.trim(),address:$('profileAddress').value.trim(),photo_data:photo})});if(d.status!=='ok')throw new Error(d.message||'Kayıt başarısız');fillPerson(d.person);$('profileStatus').textContent=d.message||'Profil kaydedildi.';toast('Profil güncellendi')}catch(e){$('profileStatus').textContent=e.message}finally{b.disabled=false}}
 async function loadServiceJobs(){
  const sel=$('servicePhotoNumber'),status=$('servicePhotoStatus'),btn=$('sendServicePhotosBtn');
- if(!sel)return; sel.innerHTML='<option value="">Servisler yükleniyor…</option>';btn.disabled=true;
- try{const d=await request('/api/employee/services?token='+encodeURIComponent(token));const rows=d.services||[];sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const label=[x.service_number,x.appointment,x.job_type,x.product].filter(Boolean).join(' • ');return `<option value="${escapeHtml(x.service_number)}">${escapeHtml(label)}</option>`}).join('');status.textContent=rows.length?rows.length+' günlük servis yüklendi.':'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';}
- catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent=e.message;}
+ if(!sel||!status||!btn)return;
+ sel.innerHTML='<option value="">Servisler yükleniyor…</option>';btn.disabled=true;status.textContent='Servis listeniz sunucudan isteniyor…';
+ if(!token){sel.innerHTML='<option value="">Oturum bulunamadı</option>';status.textContent='Oturumunuz kapanmış. Lütfen yeniden giriş yapın.';return;}
+ try{
+   const d=await request('/api/employee/services?token='+encodeURIComponent(token));
+   const rows=Array.isArray(d.services)?d.services:[];
+   sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const number=String(x.service_number||'');const label=[number,x.appointment,x.job_type,x.product].filter(Boolean).join(' • ');return `<option value="${escapeHtml(number)}">${escapeHtml(label)}</option>`}).join('');
+   status.textContent=rows.length?rows.length+' günlük servis yüklendi.':'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';
+ }catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent='Servis listesi yüklenemedi: '+e.message;}
  updateServicePhotoButton();
 }
 function updateServicePhotoButton(){const b=$('sendServicePhotosBtn');if(b)b.disabled=!($('servicePhotoNumber')?.value&&$('servicePhotoFiles')?.files?.length);}
