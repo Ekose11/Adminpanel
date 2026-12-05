@@ -1,5 +1,4 @@
-{% extends 'base.html' %}{% block content %}<div class="hero"><h1>Tek QR Giriş / Çıkış</h1><p class="muted">Bütün personel aynı QR'ı okutur. Kayıt, personelin uygulamadaki hesabına göre yapılır. Aynı personel 10 saniye içinde tekrar okuturursa çift kayıt engellenir.</p></div><div class="grid"><div class="card center"><h2>Servis Giriş QR</h2><div class="qrbox" style="margin:auto">{{qr_svg|safe}}</div><p class="muted">Token: {{token}}</p><a class="btn" href="/qr-svg" download="tek_qr.svg">QR İndir</a></div><div class="card"><h2>Test Okutma</h2><form method="post" action="/scan-test" class="formgrid"><select name="person_id">{% for p in personnel %}<option value="{{p.id}}">{{p.name}}</option>{% endfor %}</select><input class="input" name="station_token" value="{{token}}"><button class="btn">QR Okutmayı Test Et</button></form><p class="muted">Android uygulaması /api/qr/verify endpointine personel hesabı ve token gönderir.</p></div></div>{% endblock %}
-
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Personel Sistemi</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body class="login-body"><div class="orb o1"></div><div class="orb o2"></div><main class="login-card"><div class="brand"><div class="logo">◆</div><div><h1>Personel Sistemi</h1><p>Premium yönetim paneli</p></div></div>{% if error %}<div class="alert">{{ error }}</div>{% endif %}<form method="post"><label>Kullanıcı adı</label><input name="username" value="eren" autocomplete="username"><label>Şifre</label><input name="password" type="password" value="1234" autocomplete="current-password"><button>Panele Giriş Yap</button></form><div class="hint">Kullanıcı adı: <b>eren</b> • Şifre: <b>1234</b></div></main>
 <!-- phone-status-sync-fix -->
 <script>
 (function () {
@@ -27,9 +26,11 @@
   setInterval(() => { if (!document.hidden) refreshPuantaj(); }, 60000);
 })();
 </script>
-<script src="../salary_puantaj_live_sync.js?v=3"></script><script src="../yillik_izin_puantaj.js?v=2"></script>
+
+<script src="salary_puantaj_live_sync.js?v=3"></script><script src="yillik_izin_puantaj.js?v=2"></script>
 <!-- BOZTEK-MAAS-OZETI-V3 -->
 <div class="net-pay-box" style="margin:16px 0">
   <div style="font-size:.9rem;opacity:.8">AY SONU ÖDENECEK NET</div>
   <div class="value" data-salary-payable>Hesaplanıyor...</div>
 </div>
+</body></html>
