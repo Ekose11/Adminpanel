@@ -1,0 +1,17 @@
+BOZTEK - SERVICE PHOTOS 500 HATASI DÜZELTMESİ
+
+Bu paket, mevcut veritabanında service_product_photos tablosu daha önce oluşturulduğu için eksik kalan service_number sütununu uygulama açılışında otomatik ekler.
+
+KULLANIM:
+1. Mevcut GitHub deposunun yedeğini alın.
+2. ZIP içindeki Adminpanel-main/app.py dosyasını GitHub deposundaki app.py ile değiştirin.
+3. Diğer dosyaları değiştirmek zorunda değilsiniz; bu hata için gerekli düzeltme app.py içindedir.
+4. GitHub'da Commit changes yapın.
+5. Render > Manual Deploy > Deploy latest commit seçin.
+6. Deploy tamamlanınca https://adminpanel-wvpi.onrender.com/admin/service-photos adresini açın.
+
+Bu düzeltme mevcut fotoğrafları silmez ve SQL Editor'de elle komut çalıştırmanızı gerektirmez. Uygulama init_db() sırasında sütunu ekler.
+
+ÖNEMLİ:
+- ZIP canlı sunucuda test edilmiş değildir. Önce yedek alın.
+- ZIP'in içinde yalnızca app.py için gerekli migration düzeltmesi ve bu açıklama vardır; mevcut projenin tamamının yerine yüklemeyin.

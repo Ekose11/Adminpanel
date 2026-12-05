@@ -150,9 +150,12 @@ def init_db():
     q("create table if not exists attendance_logs(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, event_time text not null)")
     q("""create table if not exists service_product_photos(
         id serial primary key, person_id integer not null references personnel(id) on delete cascade,
-        service_number text not null, image_data bytea not null, mime_type text not null,
+        service_number text not null default '', image_data bytea not null, mime_type text not null,
         original_name text default '', created_at text not null
     )""")
+    # Eski kurulumlarda tablo önceden farklı sütunlarla oluşturulmuş olabilir.
+    # CREATE TABLE IF NOT EXISTS mevcut tabloya sütun eklemez; bu migration eksik alanı tamamlar.
+    q("alter table service_product_photos add column if not exists service_number text not null default ''")
     q("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
     q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
     q("create table if not exists leave_requests(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, note text default '', status text default 'Beklemede', created_at text not null)")
