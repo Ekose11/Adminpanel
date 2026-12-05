@@ -2,7 +2,7 @@ from flask import Flask, render_template, request, redirect, session, flash, jso
 from datetime import datetime, date, timedelta
 from urllib.parse import urlparse, unquote
 from io import BytesIO, StringIO
-import os, secrets, csv, json
+import os, secrets, csv, json, re
 from concurrent.futures import ThreadPoolExecutor
 import pg8000
 try:
@@ -150,24 +150,24 @@ def init_db():
     q("create table if not exists attendance_logs(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, event_time text not null)")
     q("""create table if not exists service_product_photos(
         id serial primary key, person_id integer not null references personnel(id) on delete cascade,
-        service_number text not null default '', image_data bytea not null, mime_type text not null,
+        service_number text not null, image_data bytea not null, mime_type text not null,
         original_name text default '', created_at text not null
     )""")
-    # Eski kurulumlarda tablo önceden eksik/farklı sütunlarla oluşturulmuş olabilir.
-    # IF NOT EXISTS ile her beklenen alanı ekle; mevcut fotoğraf kayıtlarını silme.
-    # person_id ve image_data eski tabloda bulunmayabilir; nullable eklenmeleri mevcut
-    # satırları bozmadan şema uyumluluğunu sağlar. Yeni yüklemeler bu alanları doldurur.
-    for col, typ in [
-        ("person_id", "integer"),
-        ("service_number", "text default ''"),
-        ("image_data", "bytea"),
-        ("mime_type", "text default 'image/jpeg'"),
-        ("original_name", "text default ''"),
-        ("created_at", "text default ''"),
-    ]:
-        safe_alter(f"alter table service_product_photos add column if not exists {col} {typ}")
-    safe_alter("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
-    safe_alter("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
+    q("create index if not exists idx_service_product_photos_service on service_product_photos(service_number,id desc)")
+    q("create index if not exists idx_service_product_photos_person on service_product_photos(person_id,id desc)")
+    q("""create table if not exists technician_services(
+        id serial primary key,
+        person_id integer not null references personnel(id) on delete cascade,
+        service_number text not null,
+        appointment text default '',
+        job_type text default '',
+        product text default '',
+        service_status text default '',
+        district text default '',
+        imported_at text not null,
+        unique(person_id,service_number)
+    )""")
+    q("create index if not exists idx_technician_services_person on technician_services(person_id,service_number)")
     q("create table if not exists leave_requests(id serial primary key, person_id integer references personnel(id) on delete cascade, start_date text not null, end_date text not null, days_count integer default 0, note text default '', status text default 'Beklemede', created_at text not null)")
     q("create table if not exists notifications(id serial primary key, person_id integer references personnel(id) on delete cascade, event_type text not null, message text not null, created_at text not null, is_read integer default 0, audience text default 'personel', archived integer default 0)")
     q("""create table if not exists push_subscriptions(
@@ -1622,6 +1622,58 @@ def employee_notifications():
     return jsonify({"status": "ok", "notifications": rows})
 
 # ---------------- TAMAMLAYICI URUN FOTOGRAFLARI ----------------
+@app.route("/admin/service-import", methods=["GET", "POST"])
+def admin_service_import():
+    guard = admin_required()
+    if guard: return guard
+    people = q("select id,full_name from personnel where active=1 order by full_name", fetch=True)
+    message = ""
+    if request.method == "POST":
+        person_id = request.form.get("person_id", type=int)
+        upload = request.files.get("excel_file")
+        if not person_id or not upload or not upload.filename.lower().endswith((".xlsx", ".xlsm")):
+            message = "Teknisyen ve .xlsx Excel dosyası seçin."
+        else:
+            try:
+                from openpyxl import load_workbook
+                wb = load_workbook(upload, read_only=True, data_only=True)
+                ws = wb["Günlük İş Listesi"] if "Günlük İş Listesi" in wb.sheetnames else wb.active
+                headers = [str(c or "").strip().lower() for c in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))]
+                def col(*names):
+                    for n in names:
+                        for i,h in enumerate(headers):
+                            if n in h: return i
+                    return None
+                fi=col("fiş no", "fis no", "fiş")
+                if fi is None: raise ValueError("Excel içinde 'Fiş No(ları)' sütunu bulunamadı.")
+                ai=col("randevu") ; ti=col("tip"); pi=col("ürün","urun"); si=col("fiş dur") ; di=col("il / ilçe","il/ilçe")
+                count=0
+                for row in ws.iter_rows(min_row=2, values_only=True):
+                    raw=row[fi] if fi<len(row) else None
+                    if not raw: continue
+                    nums=re.split(r"[,;\s]+", str(raw).strip())
+                    for num in nums:
+                        num=num.strip()
+                        if not num or not re.fullmatch(r"[A-Za-z0-9_-]{3,40}",num): continue
+                        def cell(i): return str(row[i] or "")[:250] if i is not None and i<len(row) else ""
+                        q("""insert into technician_services(person_id,service_number,appointment,job_type,product,service_status,district,imported_at)
+                             values(%s,%s,%s,%s,%s,%s,%s,%s)
+                             on conflict(person_id,service_number) do update set appointment=excluded.appointment,job_type=excluded.job_type,product=excluded.product,service_status=excluded.service_status,district=excluded.district,imported_at=excluded.imported_at""",
+                          (person_id,num,cell(ai),cell(ti),cell(pi),cell(si),cell(di),now_str()))
+                        count+=1
+                message=f"{count} servis {next((p['full_name'] for p in people if p['id']==person_id),'teknisyen')} hesabına aktarıldı."
+            except Exception as e:
+                message="Excel aktarılamadı: "+str(e)
+    return render_template("service_import.html", people=people, message=message)
+
+@app.route("/api/employee/services")
+def employee_services():
+    token=request.args.get("token", "")
+    person_row=q("select id from personnel where token=%s and active=1",(token,),fetch=True,one=True)
+    if not person_row: return jsonify({"status":"error","message":"Oturum geçersiz."}),401
+    rows=q("select service_number,appointment,job_type,product,service_status,district from technician_services where person_id=%s order by appointment,service_number",(person_row["id"],),fetch=True)
+    return jsonify({"status":"ok","services":rows})
+
 @app.route("/api/employee/service-photos", methods=["GET", "POST"])
 def employee_service_photos():
     token = request.form.get("token") or request.args.get("token")
@@ -1634,7 +1686,10 @@ def employee_service_photos():
     service_number = (request.form.get("service_number") or "").strip()
     files = request.files.getlist("photos")
     if not service_number:
-        return jsonify({"status":"error", "message":"Servis/fiş numarası zorunludur."}), 400
+        return jsonify({"status":"error", "message":"Önce günlük servis listenizden fiş seçin."}), 400
+    assigned=q("select id from technician_services where person_id=%s and service_number=%s",(person_row["id"],service_number),fetch=True,one=True)
+    if not assigned:
+        return jsonify({"status":"error", "message":"Bu fiş günlük servis listenizde bulunamadı. Yönetici Excel aktarımı yapmalı."}), 403
     if len(service_number) > 80:
         return jsonify({"status":"error", "message":"Servis numarası en fazla 80 karakter olabilir."}), 400
     if not files or len(files) > 10:

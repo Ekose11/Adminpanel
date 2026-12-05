@@ -1,0 +1,14 @@
+BOZTEK – ARON ROTAM SERVİS LİSTESİ + TAMAMLAYICI ÜRÜN FOTOĞRAFI
+
+1) Bu paket, gönderdiğiniz mevcut Boztek projesinin kopyası üzerinde hazırlanmıştır. Önce GitHub deposunu ZIP olarak yedekleyin.
+2) Paketteki Adminpanel-main içeriğini mevcut GitHub deposundaki aynı konumlara birleştirin; dosya/dizinleri silmeyin.
+3) requirements.txt içindeki mevcut paketleri koruyun; openpyxl eklendi.
+4) GitHub Commit changes yapın, Render Manual Deploy > Deploy latest commit seçin.
+5) Yönetici olarak /admin/service-import sayfasını açın. Teknisyeni seçin, o teknisyene ait Aron Rotam .xlsx dosyasını yükleyin.
+6) Teknisyen Boztek telefon uygulamasında Tamamlayıcı Ürün Fotoğrafı bölümünü açınca kendi servisleri açılır listede görünür. Fiş seçip fotoğraf ekleyince gönder butonu etkinleşir.
+
+Excel beklenen başlıklar: Fiş No(ları), Randevu, Tip, Ürün, Fiş Dur., İl / İlçe. Bir hücrede virgülle ayrılmış birden fazla fiş varsa ayrı kayıt yapılır.
+
+Güvenlik: Yalnızca giriş yapmış teknisyenin kendisine atanmış fiş için fotoğraf yüklemesine izin verilir. Yönetici Excel aktarımında personeli açıkça seçer.
+
+Not: Bu paket canlı Render üzerinde test edilmemiştir. Dağıtımdan önce veritabanı yedeği alın. Mevcut kayıtları silen DROP/TRUNCATE komutu içermez.

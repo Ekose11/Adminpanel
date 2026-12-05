@@ -42,7 +42,7 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show')
 async function request(path,opts={}){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);let r;try{r=await fetch(API+path,{cache:'no-store',signal:controller.signal,...opts})}finally{clearTimeout(timer)};const text=await r.text();let data;try{data=JSON.parse(text)}catch{throw new Error('Sunucu geçersiz cevap verdi')}if(!r.ok)throw new Error(data.message||'Sunucu hatası');return data}
 function showLogin(){stopScanner();$('loginView').classList.remove('hidden');$('appView').classList.add('hidden')}
 function showApp(){ $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');showPage('homePage');startNotificationPolling();updatePushState() }
-function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id!=='scannerPage')stopScanner();if(id==='notificationsPage')loadNotifications();if(id==='advancesPage'){loadAdvanceRequests();loadAdvances();}if(id==='profilePage')fillProfile();if(id==='bonusPage')loadBonuses()}
+function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id!=='scannerPage')stopScanner();if(id==='notificationsPage')loadNotifications();if(id==='advancesPage'){loadAdvanceRequests();loadAdvances();}if(id==='profilePage')fillProfile();if(id==='bonusPage')loadBonuses();if(id==='servicePhotoPage')loadServiceJobs()}
 function setConnected(ok){const el=$('serverState');el.textContent=ok?'● Bağlı':'● Bağlantı Yok';el.className='pill '+(ok?'online':'offline')}
 function fillPerson(p){if(!p)return;person=p;$('fullName').textContent=p.full_name||'-';$('welcomeName').textContent='Hoş geldin, '+(p.full_name||'Personel').split(' ')[0];$('department').textContent=p.department||'-';$('leaveValue').textContent=(p.annual_leave_remaining||0)+' gün';$('remainingSalary').textContent=money(p.remaining_salary);$('totalAdvance').textContent=money(p.total_advance);$('profilePhone').value=p.phone||'';$('profileAddress').value=p.address||'';$('monthlyBonus').textContent=money(p.monthly_bonus||0);if(p.photo_data)$('avatar').src=p.photo_data}
 async function login(){const u=$('username').value.trim(),p=$('password').value;if(!u||!p){$('loginStatus').textContent='Kullanıcı adı ve şifre girin.';return}const b=$('loginBtn');b.disabled=true;$('loginStatus').textContent='Giriş yapılıyor…';try{const d=await request('/api/employee-login?username='+encodeURIComponent(u)+'&password='+encodeURIComponent(p));if(d.status!=='ok')throw new Error(d.message||'Giriş başarısız');token=d.token;localStorage.setItem('personel_token',token);fillPerson(d.person);showApp();setConnected(true);refresh()}catch(e){$('loginStatus').textContent=e.message;setConnected(false)}finally{b.disabled=false}}
@@ -97,23 +97,31 @@ async function loadAdvances(){const box=$('advancesList');box.innerHTML='<div cl
 function fillProfile(){$('profilePhone').value=person.phone||'';$('profileAddress').value=person.address||''}
 async function imageData(file){if(!file)return person.photo_data||'';return new Promise((res,rej)=>{const img=new Image(),r=new FileReader();r.onload=()=>img.src=r.result;img.onload=()=>{const max=520,scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};r.onerror=rej;r.readAsDataURL(file)})}
 async function saveProfile(){const b=$('saveProfileBtn');b.disabled=true;$('profileStatus').textContent='Profil kaydediliyor…';try{const photo=await imageData($('profilePhoto').files[0]);const d=await request('/api/employee-profile',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:formBody({token,phone:$('profilePhone').value.trim(),address:$('profileAddress').value.trim(),photo_data:photo})});if(d.status!=='ok')throw new Error(d.message||'Kayıt başarısız');fillPerson(d.person);$('profileStatus').textContent=d.message||'Profil kaydedildi.';toast('Profil güncellendi')}catch(e){$('profileStatus').textContent=e.message}finally{b.disabled=false}}
+async function loadServiceJobs(){
+ const sel=$('servicePhotoNumber'),status=$('servicePhotoStatus'),btn=$('sendServicePhotosBtn');
+ if(!sel)return; sel.innerHTML='<option value="">Servisler yükleniyor…</option>';btn.disabled=true;
+ try{const d=await request('/api/employee/services?token='+encodeURIComponent(token));const rows=d.services||[];sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const label=[x.service_number,x.appointment,x.job_type,x.product].filter(Boolean).join(' • ');return `<option value="${escapeHtml(x.service_number)}">${escapeHtml(label)}</option>`}).join('');status.textContent=rows.length?rows.length+' günlük servis yüklendi.':'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';}
+ catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent=e.message;}
+ updateServicePhotoButton();
+}
+function updateServicePhotoButton(){const b=$('sendServicePhotosBtn');if(b)b.disabled=!($('servicePhotoNumber')?.value&&$('servicePhotoFiles')?.files?.length);}
 async function sendServicePhotos(){
-  const number=$('servicePhotoNumber').value.trim(), files=[...($('servicePhotoFiles').files||[])], btn=$('sendServicePhotosBtn'), status=$('servicePhotoStatus');
-  if(!number){status.textContent='Servis/fiş numarasını girin.';return}
-  if(!files.length){status.textContent='En az bir fotoğraf seçin.';return}
-  if(files.length>10){status.textContent='Bir seferde en fazla 10 fotoğraf seçebilirsiniz.';return}
-  if(files.some(f=>f.size>5*1024*1024)){status.textContent='Her fotoğraf en fazla 5 MB olabilir.';return}
-  btn.disabled=true;status.textContent='Fotoğraflar gönderiliyor…';
-  try{const fd=new FormData();fd.append('token',token);fd.append('service_number',number);files.forEach(f=>fd.append('photos',f));const d=await request('/api/employee/service-photos',{method:'POST',body:fd});status.textContent=d.message||'Fotoğraflar kaydedildi.';toast('Servis fotoğrafları kaydedildi');$('servicePhotoFiles').value='';$('servicePhotoPreview').innerHTML='';}
-  catch(e){status.textContent=e.message;}
-  finally{btn.disabled=false;}
+ const number=$('servicePhotoNumber').value,files=[...($('servicePhotoFiles').files||[])],btn=$('sendServicePhotosBtn'),status=$('servicePhotoStatus');
+ if(!number){status.textContent='Önce günlük servis listenizden fiş seçin.';return}
+ if(!files.length){status.textContent='En az bir fotoğraf seçin.';return}
+ if(files.length>10){status.textContent='Bir seferde en fazla 10 fotoğraf seçebilirsiniz.';return}
+ if(files.some(f=>f.size>5*1024*1024)){status.textContent='Her fotoğraf en fazla 5 MB olabilir.';return}
+ btn.disabled=true;status.textContent='Fotoğraflar gönderiliyor…';
+ try{const fd=new FormData();fd.append('token',token);fd.append('service_number',number);files.forEach(f=>fd.append('photos',f));const d=await request('/api/employee/service-photos',{method:'POST',body:fd});if(d.status!=='ok')throw new Error(d.message||'Gönderim başarısız');status.textContent=d.message||'Fotoğraflar kaydedildi.';toast('Servis fotoğrafları kaydedildi');$('servicePhotoFiles').value='';$('servicePhotoPreview').innerHTML='';updateServicePhotoButton();}
+ catch(e){status.textContent=e.message;}
+ finally{updateServicePhotoButton();}
 }
 function previewServicePhotos(){const box=$('servicePhotoPreview');if(!box)return;const files=[...($('servicePhotoFiles').files||[])];box.innerHTML=files.map(f=>{const u=URL.createObjectURL(f);return `<img src="${u}" alt="Seçilen servis fotoğrafı">`}).join('')}
 function logout(){localStorage.removeItem('personel_token');token='';person={};showLogin()}
 function escapeHtml(v){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 
 document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p)showPage(p.dataset.page);const s=e.target.closest('[data-open-scanner]');if(s)openScanner(s.dataset.openScanner)});
-$('loginBtn').onclick=login;$('enablePushBtn').onclick=enablePersonPush;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('refreshBtn').onclick=refresh;$('startScannerBtn').onclick=startScanner;$('stopScannerBtn').onclick=stopScanner;$('sendLeaveBtn').onclick=sendLeave;$('sendAdvanceBtn').onclick=sendAdvance;$('saveProfileBtn').onclick=saveProfile;$('logoutBtn').onclick=logout;$('sendServicePhotosBtn').onclick=sendServicePhotos;$('servicePhotoFiles').addEventListener('change',previewServicePhotos);
+$('loginBtn').onclick=login;$('enablePushBtn').onclick=enablePersonPush;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('refreshBtn').onclick=refresh;$('startScannerBtn').onclick=startScanner;$('stopScannerBtn').onclick=stopScanner;$('sendLeaveBtn').onclick=sendLeave;$('sendAdvanceBtn').onclick=sendAdvance;$('saveProfileBtn').onclick=saveProfile;$('logoutBtn').onclick=logout;$('sendServicePhotosBtn').onclick=sendServicePhotos;$('servicePhotoFiles').addEventListener('change',()=>{previewServicePhotos();updateServicePhotoButton()});$('servicePhotoNumber').addEventListener('change',updateServicePhotoButton);$('reloadServiceJobsBtn').onclick=loadServiceJobs;
 const today=new Date().toISOString().slice(0,10);$('leaveStart').value=today;$('leaveEnd').value=today;$('bonusMonth').value=today.slice(0,7);$('bonusMonth').addEventListener('change',loadBonuses);
 
 if(token){showApp();refresh()}else showLogin();
