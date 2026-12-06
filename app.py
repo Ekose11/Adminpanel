@@ -1775,16 +1775,49 @@ def admin_service_photos():
 
 @app.route("/admin/service-photos/<int:photo_id>/image")
 def admin_service_photo_image(photo_id):
+    # Görsel adresi doğrudan açıldığında da yönetici oturumunu doğrula.
     guard = admin_required()
-    if guard: return guard
+    if guard:
+        return guard
     item = q("select image_data,mime_type,original_name from service_product_photos where id=%s", (photo_id,), fetch=True, one=True)
-    if not item: return "Fotoğraf bulunamadı", 404
+    if not item:
+        return "Fotoğraf kaydı bulunamadı", 404
     raw = item.get("image_data")
-    if raw is None: return "Fotoğraf verisi boş", 404
-    # pg8000 bazı PostgreSQL BYTEA alanlarını memoryview olarak döndürebilir.
-    data = raw.tobytes() if isinstance(raw, memoryview) else bytes(raw)
-    if not data: return "Fotoğraf verisi boş", 404
-    # MIME bilgisindeki eski/boş değerler bozuk img önizlemesine neden olmasın.
+    if raw is None:
+        return "Fotoğraf verisi boş", 404
+
+    # pg8000 BYTEA değerleri sürüme göre bytes, bytearray veya memoryview olabilir.
+    # Eski kayıtların bir kısmı metin/base64 olarak saklandıysa onları da destekle.
+    try:
+        if isinstance(raw, memoryview):
+            data = raw.tobytes()
+        elif isinstance(raw, (bytes, bytearray)):
+            data = bytes(raw)
+        elif isinstance(raw, str):
+            import base64
+            value = raw.strip()
+            # PostgreSQL BYTEA bazı pg8000/şema kombinasyonlarında "\\x..." hex
+            # metni olarak dönebilir. Önce bu biçimi çöz.
+            if value.startswith("\\\\x"):
+                hex_value = value[2:]
+                if len(hex_value) % 2:
+                    raise ValueError("BYTEA hex verisi tek sayıda karakter içeriyor")
+                data = bytes.fromhex(hex_value)
+            else:
+                # Eski kayıtlar data URI veya çıplak Base64 metni olabilir.
+                if value.startswith("data:image/") and "," in value:
+                    value = value.split(",", 1)[1]
+                data = base64.b64decode(value, validate=True)
+        else:
+            data = bytes(raw)
+    except Exception:
+        app.logger.exception("Servis fotoğrafı çözümlenemedi: photo_id=%s", photo_id)
+        return "Fotoğraf verisi okunamadı", 500
+
+    if not data:
+        return "Fotoğraf verisi boş", 404
+
+    # MIME türünü dosyanın gerçek imzasından belirle; eski hatalı MIME kayıtlarını düzelt.
     if data.startswith(b"\xff\xd8\xff"):
         mime = "image/jpeg"
     elif data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -1792,13 +1825,15 @@ def admin_service_photo_image(photo_id):
     elif len(data) > 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         mime = "image/webp"
     else:
-        mime = (item.get("mime_type") or "application/octet-stream").lower()
-        if mime not in ("image/jpeg", "image/png", "image/webp"):
-            mime = "application/octet-stream"
+        app.logger.warning("Bilinmeyen servis fotoğrafı biçimi: photo_id=%s mime=%s", photo_id, item.get("mime_type"))
+        return "Desteklenmeyen fotoğraf biçimi", 415
+
     response = Response(data, status=200, content_type=mime)
-    response.headers["Cache-Control"] = "private, no-store, max-age=0"
+    response.headers["Content-Length"] = str(len(data))
+    response.headers["Cache-Control"] = "private, no-store, max-age=0, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Disposition"] = "inline"
+    response.headers["Content-Disposition"] = "inline; filename=service-photo"
     return response
 
 # ---------------- PERSONEL PWA / iOS SAFARI ----------------

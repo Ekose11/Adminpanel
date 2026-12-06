@@ -18,7 +18,7 @@
             {% for s in day.services %}
             <article style="border:1px solid #e1e6ef;border-radius:10px;padding:12px;background:#fff">
               <b>Fiş: {{ s.service_number }}</b><div style="margin:5px 0">{{ s.customer_name }}</div>
-              {% if s.photo_count %}<span style="display:inline-block;color:#087443;font-weight:600">✓ {{ s.photo_count }} fotoğraf</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">{% for photo_id in s.photo_ids[:3] %}<a href="/admin/service-photos/{{ photo_id }}/image" target="_blank"><img src="/admin/service-photos/{{ photo_id }}/image" alt="Servis fotoğrafı" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:8px"></a>{% endfor %}</div>{% else %}<span style="display:inline-block;color:#a35a00;font-weight:600">Fotoğraf bekleniyor</span>{% endif %}
+              {% if s.photo_count %}<span style="display:inline-block;color:#087443;font-weight:600">✓ {{ s.photo_count }} fotoğraf</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">{% for photo_id in s.photo_ids[:3] %}<a href="/admin/service-photos/{{ photo_id }}/image?v={{ photo_id }}" target="_blank" rel="noopener"><img src="/admin/service-photos/{{ photo_id }}/image?v={{ photo_id }}" alt="Servis fotoğrafı" loading="lazy" referrerpolicy="same-origin" style="width:68px;height:68px;object-fit:cover;border-radius:8px" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block'"><span style="display:none;color:#a33;font-size:12px">Önizleme yüklenemedi</span></a>{% endfor %}</div>{% else %}<span style="display:inline-block;color:#a35a00;font-weight:600">Fotoğraf bekleniyor</span>{% endif %}
             </article>
             {% endfor %}
           </div>
