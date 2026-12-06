@@ -1798,8 +1798,11 @@ def admin_service_photo_image(photo_id):
             value = raw.strip()
             # PostgreSQL BYTEA bazı pg8000/şema kombinasyonlarında "\\x..." hex
             # metni olarak dönebilir. Önce bu biçimi çöz.
-            if value.startswith("\\\\x"):
-                hex_value = value[2:]
+            # BYTEA hex metninin gerçek değeri genellikle tek ters eğik çizgiyle
+            # başlar: \\x89504e... Python kaynak kodunda bunu r"\\x" ile kontrol et.
+            if value.startswith(r"\\x") or value.startswith("\\\\\\\\x"):
+                prefix_len = 2 if value.startswith(r"\\x") else 3
+                hex_value = value[prefix_len:]
                 if len(hex_value) % 2:
                     raise ValueError("BYTEA hex verisi tek sayıda karakter içeriyor")
                 data = bytes.fromhex(hex_value)
