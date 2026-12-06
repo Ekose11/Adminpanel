@@ -10,7 +10,7 @@
   <title>Personel Mobil</title>
   <link rel="manifest" href="/personel/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/personel-pwa/icons/icon-192.png">
-  <link rel="stylesheet" href="/static/personel-pwa/app.css">
+  <link rel="stylesheet" href="/static/personel-pwa/app.css?v=rota2">
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -58,6 +58,7 @@
         <button class="action red" data-open-scanner="exit"><span>↰</span><b>QR Çıkış</b><small>Tek okuma</small></button>
         <button class="action blue" data-page="leavePage"><span>✎</span><b>İzin İsteği</b><small>Talep oluştur</small></button>
         <button class="action orange" data-page="notificationsPage"><span>●</span><b>Bildirimler <em id="personNotificationBadge" class="mini-badge hidden">0</em></b><small>Son gelişmeler</small></button>
+        <button class="action purple" data-page="servicePhotoPage"><span>📷</span><b>Tamamlayıcı Ürün Fotoğrafı</b><small>Servis fotoğrafı gönder</small></button>
       </div>
     </section>
 
@@ -81,6 +82,20 @@
         <label>Açıklama<textarea id="leaveNote" rows="4" placeholder="Kısa açıklama"></textarea></label>
         <button id="sendLeaveBtn" class="btn primary">Talebi Gönder</button>
         <p id="leaveStatus" class="status"></p>
+      </article>
+    </section>
+
+    <section id="servicePhotoPage" class="page">
+      <div class="page-head"><button class="back" data-page="homePage">‹</button><div><p class="eyebrow">SERVİS KAYDI</p><h2>Tamamlayıcı Ürün Fotoğrafı</h2></div></div>
+      <article class="form-card">
+        <p class="muted">Aron Rotam günlük servis listenizden fişi seçin. Bir servise birden fazla fotoğraf ekleyebilirsiniz.</p>
+        <label>Günlük servis / fiş seçimi<select id="servicePhotoNumber"><option value="">Servisler yükleniyor…</option></select></label>
+        <button id="reloadServiceJobsBtn" class="btn ghost" type="button">Servis listesini yenile</button>
+        <label>Fotoğraflar<input id="servicePhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple></label>
+        <p class="muted">JPG, PNG veya WEBP • Fotoğraf başına en fazla 5 MB • Bir seferde en fazla 10 fotoğraf</p>
+        <div id="servicePhotoPreview" class="photo-preview"></div>
+        <button id="sendServicePhotosBtn" class="btn primary" type="button" disabled>Fotoğrafları Gönder</button>
+        <p id="servicePhotoStatus" class="status"></p>
       </article>
     </section>
 
@@ -130,7 +145,7 @@
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha512-r6rDA7W6ZeQhvl8S7yRVQUKVHdexq+GAlNkNNqVC7YyIV+NwqCTJe2hDWCiffTyRNOeGEzRRJ9ifvRm/HCzGYg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/static/personel-pwa/app.js"></script>
+  <script src="/static/personel-pwa/app.js?v=photo-auto-compress-20261206"></script>
 
 <!-- phone-status-sync-fix -->
 <script>

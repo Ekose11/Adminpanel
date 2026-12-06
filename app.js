@@ -39,10 +39,10 @@ async function updatePushState(){
 }
 
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
-async function request(path,opts={}){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);let r;try{r=await fetch(API+path,{cache:'no-store',signal:controller.signal,...opts})}finally{clearTimeout(timer)};const text=await r.text();let data;try{data=JSON.parse(text)}catch{throw new Error('Sunucu geçersiz cevap verdi')}if(!r.ok)throw new Error(data.message||'Sunucu hatası');return data}
+async function request(path,opts={}){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);let r;try{r=await fetch(API+path,{cache:'no-store',credentials:'same-origin',signal:controller.signal,...opts})}catch(e){if(e.name==='AbortError')throw new Error('Sunucu 20 saniyede yanıt vermedi. Bağlantıyı kontrol edip yeniden deneyin.');throw new Error('Sunucuya bağlanılamadı: '+(e.message||'Ağ hatası'))}finally{clearTimeout(timer)};const text=await r.text();let data;try{data=JSON.parse(text)}catch{throw new Error('Servis API geçerli JSON döndürmedi (HTTP '+r.status+'). Render günlük kayıtlarını kontrol edin.')}if(!r.ok)throw new Error(data.message||('Sunucu hatası (HTTP '+r.status+')'));return data}
 function showLogin(){stopScanner();$('loginView').classList.remove('hidden');$('appView').classList.add('hidden')}
 function showApp(){ $('loginView').classList.add('hidden');$('appView').classList.remove('hidden');showPage('homePage');startNotificationPolling();updatePushState() }
-function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id!=='scannerPage')stopScanner();if(id==='notificationsPage')loadNotifications();if(id==='advancesPage'){loadAdvanceRequests();loadAdvances();}if(id==='profilePage')fillProfile();if(id==='bonusPage')loadBonuses()}
+function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id!=='scannerPage')stopScanner();if(id==='notificationsPage')loadNotifications();if(id==='advancesPage'){loadAdvanceRequests();loadAdvances();}if(id==='profilePage')fillProfile();if(id==='bonusPage')loadBonuses();if(id==='servicePhotoPage')loadServiceJobs()}
 function setConnected(ok){const el=$('serverState');el.textContent=ok?'● Bağlı':'● Bağlantı Yok';el.className='pill '+(ok?'online':'offline')}
 function fillPerson(p){if(!p)return;person=p;$('fullName').textContent=p.full_name||'-';$('welcomeName').textContent='Hoş geldin, '+(p.full_name||'Personel').split(' ')[0];$('department').textContent=p.department||'-';$('leaveValue').textContent=(p.annual_leave_remaining||0)+' gün';$('remainingSalary').textContent=money(p.remaining_salary);$('totalAdvance').textContent=money(p.total_advance);$('profilePhone').value=p.phone||'';$('profileAddress').value=p.address||'';$('monthlyBonus').textContent=money(p.monthly_bonus||0);if(p.photo_data)$('avatar').src=p.photo_data}
 async function login(){const u=$('username').value.trim(),p=$('password').value;if(!u||!p){$('loginStatus').textContent='Kullanıcı adı ve şifre girin.';return}const b=$('loginBtn');b.disabled=true;$('loginStatus').textContent='Giriş yapılıyor…';try{const d=await request('/api/employee-login?username='+encodeURIComponent(u)+'&password='+encodeURIComponent(p));if(d.status!=='ok')throw new Error(d.message||'Giriş başarısız');token=d.token;localStorage.setItem('personel_token',token);fillPerson(d.person);showApp();setConnected(true);refresh()}catch(e){$('loginStatus').textContent=e.message;setConnected(false)}finally{b.disabled=false}}
@@ -97,11 +97,62 @@ async function loadAdvances(){const box=$('advancesList');box.innerHTML='<div cl
 function fillProfile(){$('profilePhone').value=person.phone||'';$('profileAddress').value=person.address||''}
 async function imageData(file){if(!file)return person.photo_data||'';return new Promise((res,rej)=>{const img=new Image(),r=new FileReader();r.onload=()=>img.src=r.result;img.onload=()=>{const max=520,scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};r.onerror=rej;r.readAsDataURL(file)})}
 async function saveProfile(){const b=$('saveProfileBtn');b.disabled=true;$('profileStatus').textContent='Profil kaydediliyor…';try{const photo=await imageData($('profilePhoto').files[0]);const d=await request('/api/employee-profile',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:formBody({token,phone:$('profilePhone').value.trim(),address:$('profileAddress').value.trim(),photo_data:photo})});if(d.status!=='ok')throw new Error(d.message||'Kayıt başarısız');fillPerson(d.person);$('profileStatus').textContent=d.message||'Profil kaydedildi.';toast('Profil güncellendi')}catch(e){$('profileStatus').textContent=e.message}finally{b.disabled=false}}
+async function loadServiceJobs(){
+ const sel=$('servicePhotoNumber'),status=$('servicePhotoStatus'),btn=$('sendServicePhotosBtn');
+ if(!sel||!status)return;
+ sel.innerHTML='<option value="">Servisler yükleniyor…</option>';if(btn)btn.disabled=true;
+ status.textContent='Günlük servis listeniz sunucudan alınıyor…';
+ try{
+   if(!token)throw new Error('Oturum anahtarı bulunamadı. Çıkış yapıp yeniden giriş yapın.');
+   const d=await request('/api/employee/services?token='+encodeURIComponent(token));
+   if(d.status!=='ok')throw new Error(d.message||'Servis listesi alınamadı.');
+   const rows=Array.isArray(d.services)?d.services:[];
+   sel.innerHTML='<option value="">Servis seçin</option>'+rows.map(x=>{const customer=(x.customer_name||'Müşteri adı Excel’de bulunamadı').trim();const done=Boolean(x.has_photo||Number(x.photo_count||0)>0);const mark=done?'✓ FOTOĞRAF YÜKLENDİ':'Fotoğraf bekleniyor';const label=`${done?'✓ ':''}Fiş: ${x.service_number} • ${customer} • ${mark}`;return `<option value="${escapeHtml(x.service_number)}" ${done?'data-photo-done="1"':''}>${escapeHtml(label)}</option>`}).join('');
+   const completed=rows.filter(x=>x.has_photo||Number(x.photo_count||0)>0).length;
+   status.textContent=rows.length?`${rows.length} günlük servis yüklendi. ${completed} serviste fotoğraf var; ✓ işaretli servisler tamamlandı.`:'Günlük servis bulunamadı. Yönetici Aron Rotam Excel dosyanızı aktarmalı.';
+ }catch(e){sel.innerHTML='<option value="">Servis listesi alınamadı</option>';status.textContent=e.message||'Servis listesi yüklenemedi.';console.error('Teknisyen servis listesi hatası:',e);}
+ updateServicePhotoButton();
+}
+function updateServicePhotoButton(){const b=$('sendServicePhotosBtn');if(b)b.disabled=!($('servicePhotoNumber')?.value&&$('servicePhotoFiles')?.files?.length);}
+// Servis fotoğraflarını yüklemeden önce küçültür; telefondaki orijinal dosyaya dokunmaz.
+async function compressServicePhoto(file){
+ if(!file.type.startsWith('image/'))throw new Error(file.name+' bir fotoğraf dosyası değil.');
+ if(file.size>20*1024*1024)throw new Error(file.name+' 20 MB sınırını aşıyor.');
+ let bitmap=null,url=null,img=null,w=0,h=0,draw=null;
+ try{
+  if('createImageBitmap'in window){bitmap=await createImageBitmap(file);w=bitmap.width;h=bitmap.height;draw=(ctx,ww,hh)=>ctx.drawImage(bitmap,0,0,ww,hh);}
+  else {url=URL.createObjectURL(file);img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Fotoğraf açılamadı: '+file.name));im.src=url});w=img.naturalWidth;h=img.naturalHeight;draw=(ctx,ww,hh)=>ctx.drawImage(img,0,0,ww,hh);}
+  if(!w||!h)throw new Error('Fotoğraf boyutu okunamadı: '+file.name);
+  const scale=Math.min(1,1920/Math.max(w,h));let cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+  const canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;const ctx=canvas.getContext('2d',{alpha:false});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,cw,ch);draw(ctx,cw,ch);
+  const toBlob=q=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Fotoğraf sıkıştırılamadı.')),'image/jpeg',q));
+  let blob=await toBlob(.78);
+  if(blob.size>5*1024*1024){blob=await toBlob(.65);}
+  if(blob.size>5*1024*1024){const ratio=Math.sqrt((5*1024*1024)/blob.size)*.9;canvas.width=Math.max(1,Math.round(cw*ratio));canvas.height=Math.max(1,Math.round(ch*ratio));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);draw(ctx,canvas.width,canvas.height);blob=await toBlob(.62);}
+  if(blob.size>5*1024*1024)throw new Error(file.name+' sıkıştırıldı ancak 5 MB sınırına indirilemedi.');
+  const safeName=(file.name.replace(/\.[^.]+$/,'')||'servis-fotografi')+'.jpg';
+  return new File([blob],safeName,{type:'image/jpeg',lastModified:Date.now()});
+ } finally {if(bitmap)bitmap.close();if(url)URL.revokeObjectURL(url);}
+}
+async function sendServicePhotos(){
+ const number=$('servicePhotoNumber').value,files=[...($('servicePhotoFiles').files||[])],btn=$('sendServicePhotosBtn'),status=$('servicePhotoStatus');
+ if(!number){status.textContent='Önce günlük servis listenizden fiş seçin.';return}
+ if(!files.length){status.textContent='En az bir fotoğraf seçin.';return}
+ if(files.length>10){status.textContent='Bir seferde en fazla 10 fotoğraf seçebilirsiniz.';return}
+ if(files.some(f=>f.size>20*1024*1024)){status.textContent='Orijinal fotoğraflar 20 MB sınırını aşamaz.';return}
+ btn.disabled=true;status.textContent='Fotoğraflar küçültülüyor…';
+ try{const optimized=[];for(let i=0;i<files.length;i++){status.textContent=`Fotoğraf optimize ediliyor (${i+1}/${files.length})…`;optimized.push(await compressServicePhoto(files[i]));}const before=files.reduce((n,f)=>n+f.size,0),after=optimized.reduce((n,f)=>n+f.size,0);const fd=new FormData();fd.append('token',token);fd.append('service_number',number);optimized.forEach(f=>fd.append('photos',f));status.textContent=`Fotoğraflar gönderiliyor… (${formatPhotoSize(before)} → ${formatPhotoSize(after)})`;const d=await request('/api/employee/service-photos',{method:'POST',body:fd});if(d.status!=='ok')throw new Error(d.message||'Gönderim başarısız');status.textContent=(d.message||'Fotoğraflar kaydedildi.')+` Boyut: ${formatPhotoSize(before)} → ${formatPhotoSize(after)}`;toast('Servis fotoğrafları kaydedildi');$('servicePhotoFiles').value='';$('servicePhotoPreview').innerHTML='';await loadServiceJobs();updateServicePhotoButton();}
+ catch(e){status.textContent=e.message;}
+ finally{updateServicePhotoButton();}
+}
+function previewServicePhotos(){const box=$('servicePhotoPreview');if(!box)return;const files=[...($('servicePhotoFiles').files||[])];box.innerHTML=files.map(f=>{const u=URL.createObjectURL(f);return `<img src="${u}" alt="Seçilen servis fotoğrafı">`}).join('')}
+function formatPhotoSize(bytes){return bytes>=1024*1024?(bytes/1024/1024).toFixed(2)+' MB':Math.max(1,Math.round(bytes/1024))+' KB'}
 function logout(){localStorage.removeItem('personel_token');token='';person={};showLogin()}
 function escapeHtml(v){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 
 document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p)showPage(p.dataset.page);const s=e.target.closest('[data-open-scanner]');if(s)openScanner(s.dataset.openScanner)});
-$('loginBtn').onclick=login;$('enablePushBtn').onclick=enablePersonPush;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('refreshBtn').onclick=refresh;$('startScannerBtn').onclick=startScanner;$('stopScannerBtn').onclick=stopScanner;$('sendLeaveBtn').onclick=sendLeave;$('sendAdvanceBtn').onclick=sendAdvance;$('saveProfileBtn').onclick=saveProfile;$('logoutBtn').onclick=logout;
+$('loginBtn').onclick=login;$('enablePushBtn').onclick=enablePersonPush;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')login()});$('refreshBtn').onclick=refresh;$('startScannerBtn').onclick=startScanner;$('stopScannerBtn').onclick=stopScanner;$('sendLeaveBtn').onclick=sendLeave;$('sendAdvanceBtn').onclick=sendAdvance;$('saveProfileBtn').onclick=saveProfile;$('logoutBtn').onclick=logout;$('sendServicePhotosBtn').onclick=sendServicePhotos;$('servicePhotoFiles').addEventListener('change',()=>{previewServicePhotos();updateServicePhotoButton()});$('servicePhotoNumber').addEventListener('change',updateServicePhotoButton);$('reloadServiceJobsBtn').onclick=loadServiceJobs;
 const today=new Date().toISOString().slice(0,10);$('leaveStart').value=today;$('leaveEnd').value=today;$('bonusMonth').value=today.slice(0,7);$('bonusMonth').addEventListener('change',loadBonuses);
 
 if(token){showApp();refresh()}else showLogin();
