@@ -1796,18 +1796,21 @@ def admin_service_photo_image(photo_id):
         elif isinstance(raw, str):
             import base64
             value = raw.strip()
-            # PostgreSQL BYTEA bazı pg8000/şema kombinasyonlarında "\\x..." hex
-            # metni olarak dönebilir. Önce bu biçimi çöz.
-            # BYTEA hex metninin gerçek değeri genellikle tek ters eğik çizgiyle
-            # başlar: \\x89504e... Python kaynak kodunda bunu r"\\x" ile kontrol et.
-            if value.startswith(r"\\x") or value.startswith("\\\\\\\\x"):
-                prefix_len = 2 if value.startswith(r"\\x") else 3
-                hex_value = value[prefix_len:]
+
+            # PostgreSQL BYTEA text representation: \x followed by hex bytes.
+            # Some adapters/logging layers may expose an extra leading slash.
+            if value.startswith(r"\x"):
+                hex_value = value[2:]
+                if len(hex_value) % 2:
+                    raise ValueError("BYTEA hex verisi tek sayıda karakter içeriyor")
+                data = bytes.fromhex(hex_value)
+            elif value.startswith(r"\\x"):
+                hex_value = value[3:]
                 if len(hex_value) % 2:
                     raise ValueError("BYTEA hex verisi tek sayıda karakter içeriyor")
                 data = bytes.fromhex(hex_value)
             else:
-                # Eski kayıtlar data URI veya çıplak Base64 metni olabilir.
+                # Legacy text records may contain a data URI or plain Base64.
                 if value.startswith("data:image/") and "," in value:
                     value = value.split(",", 1)[1]
                 data = base64.b64decode(value, validate=True)
