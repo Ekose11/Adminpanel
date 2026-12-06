@@ -1,36 +1,69 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Giriş</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"></head><body class="login-page"><div class="login-card"><div class="login-logo">◆</div><h1>Personel Sistemi</h1><p>Premium yönetim paneli</p><form method="post"><input name="username" placeholder="Kullanıcı adı" autocomplete="username"><input name="password" type="password" placeholder="Şifre" autocomplete="current-password"><button class="btn wide">Giriş Yap</button></form>{% with messages=get_flashed_messages() %}{% for m in messages %}<div class="login-error">{{m}}</div>{% endfor %}{% endwith %}</div>
-<!-- phone-status-sync-fix -->
-<script>
-(function () {
-  const FIX_VERSION = 'qr-status-sync-v2';
-  function bust(url) {
-    const u = new URL(url, window.location.origin);
-    u.searchParams.set('_sync', FIX_VERSION);
-    u.searchParams.set('_t', Date.now().toString());
-    return u.pathname + '?' + u.searchParams.toString();
-  }
-  async function refreshPuantaj() {
-    document.querySelectorAll('[data-puantaj-url], a[href*="puantaj"], a[href*="attendance"], a[href*="status"]').forEach(el => {
-      if (el.dataset && el.dataset.puantajUrl) el.dataset.puantajUrl = bust(el.dataset.puantajUrl);
-    });
-    try {
-      const res = await fetch(bust('/api/personel/puantaj'), {cache:'no-store', credentials:'same-origin'});
-      if (!res.ok) return;
-      const data = await res.json();
-      window.dispatchEvent(new CustomEvent('puantaj:updated', {detail:data}));
-    } catch(e) {}
-  }
-  window.addEventListener('focus', refreshPuantaj);
-  window.addEventListener('pageshow', refreshPuantaj);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPuantaj(); });
-  setInterval(() => { if (!document.hidden) refreshPuantaj(); }, 60000);
-})();
-</script>
-
-<script src="salary_puantaj_live_sync.js?v=3"></script><script src="yillik_izin_puantaj.js?v=2"></script>
-<!-- BOZTEK-MAAS-OZETI-V3 -->
-<div class="net-pay-box" style="margin:16px 0">
-  <div style="font-size:.9rem;opacity:.8">AY SONU ÖDENECEK NET</div>
-  <div class="value" data-salary-payable>Hesaplanıyor...</div>
+{% extends "base.html" %}
+{% block content %}
+<div class="dashboard-head">
+  <div><div class="eyebrow"><span class="live-pulse"></span> CANLI YÖNETİM PANELİ</div><h1>Hoş geldiniz, Yönetici</h1><p>Personel, devam ve yönetim süreçlerinizin genel görünümü.</p></div>
+  <div class="dashboard-date"><span>BUGÜN</span><strong>{{ stats.clock or '-' }}</strong></div>
 </div>
-</body></html>
+<div class="metric-grid">
+  <article class="metric-card metric-blue"><div class="metric-icon">♟</div><div class="metric-label">Toplam Personel</div><div class="metric-value" id="statPersonel">{{ stats.personel|default(0) }}</div><div class="metric-foot">Kayıtlı personel</div></article>
+  <article class="metric-card metric-green"><div class="metric-icon">◉</div><div class="metric-label">Bugün İşte</div><div class="metric-value" id="statInside">{{ stats.inside|default(0) }}</div><div class="metric-foot">Giriş kaydı bulunan</div></article>
+  <article class="metric-card metric-violet"><div class="metric-icon">◷</div><div class="metric-label">Geç Giriş</div><div class="metric-value" id="statLate">{{ stats.late|default(0) }}</div><div class="metric-foot">Bugünkü uyarılar</div></article>
+  <article class="metric-card metric-red"><div class="metric-icon">⇥</div><div class="metric-label">Erken Çıkış</div><div class="metric-value" id="statEarly">{{ stats.early|default(0) }}</div><div class="metric-foot">Bugünkü uyarılar</div></article>
+  <article class="metric-card metric-cyan"><div class="metric-icon">▦</div><div class="metric-label">İzin Talepleri</div><div class="metric-value">{{ leave_badge|default(0) }}</div><div class="metric-foot"><a href="/admin/leave-requests">Talepleri incele →</a></div></article>
+  <article class="metric-card metric-amber"><div class="metric-icon">₺</div><div class="metric-label">Avans Talepleri</div><div class="metric-value">{{ advance_badge|default(0) }}</div><div class="metric-foot"><a href="/admin/advance-requests">Talepleri incele →</a></div></article>
+</div>
+<div class="dashboard-grid">
+  <section class="panel-card attendance-panel">
+    <div class="panel-heading"><div><span class="panel-overline">PERSONEL TAKİBİ</span><h2>Bugünkü Giriş / Çıkış Durumu</h2></div><a href="/admin/attendance" class="text-link">Tüm kayıtlar ↗</a></div>
+    <div class="attendance-summary">
+      <div class="donut" style="--progress:{{ (stats.inside|default(0) * 100 / (stats.personel if stats.personel else 1))|round|int }}%"><div><strong>{{ ((stats.inside|default(0) * 100 / (stats.personel if stats.personel else 1))|round|int) }}%</strong><small>İş yerinde</small></div></div>
+      <div class="summary-legend">
+        <div><i class="legend-dot green"></i><span>Bugün işte</span><b>{{ stats.inside|default(0) }}</b></div>
+        <div><i class="legend-dot blue"></i><span>Toplam personel</span><b>{{ stats.personel|default(0) }}</b></div>
+        <div><i class="legend-dot purple"></i><span>Geç giriş</span><b>{{ stats.late|default(0) }}</b></div>
+        <div><i class="legend-dot red"></i><span>Erken çıkış</span><b>{{ stats.early|default(0) }}</b></div>
+      </div>
+    </div>
+  </section>
+  <section class="panel-card quick-panel">
+    <div class="panel-heading"><div><span class="panel-overline">KISAYOLLAR</span><h2>Hızlı İşlemler</h2></div></div>
+    <div class="quick-grid">
+      <a href="/admin/personnel" class="quick-action qa-blue"><span>♟</span><b>Personeller</b><small>Personel yönetimi</small></a>
+      <a href="/admin/qr-cards" class="quick-action qa-green"><span>▦</span><b>QR Sistemi</b><small>Giriş / çıkış QR</small></a>
+      <a href="/admin/monthly-puantaj" class="quick-action qa-violet"><span>▤</span><b>Puantaj Gör</b><small>Aylık devam takibi</small></a>
+      <a href="/admin/reports" class="quick-action qa-amber"><span>▥</span><b>Rapor Al</b><small>Rapor ve çıktılar</small></a>
+    </div>
+  </section>
+</div>
+<div class="dashboard-grid lower-grid">
+  <section class="panel-card table-panel">
+    <div class="panel-heading"><div><span class="panel-overline">GÜNLÜK KAYITLAR</span><h2>Son Personel Hareketleri</h2></div><a href="/admin/attendance" class="text-link">Tümünü gör ↗</a></div>
+    <div class="table-scroll"><table class="pro-table"><thead><tr><th>Personel</th><th>Bölüm</th><th>Durum</th><th>Son işlem</th><th>Uyarı</th></tr></thead><tbody>
+    {% for r in today_status %}<tr><td><strong>{{ r.full_name }}</strong></td><td>{{ r.department or '-' }}</td><td><span class="status-pill {% if r.status=='İşte' %}status-ok{% elif r.status=='Çıkış yaptı' %}status-out{% else %}status-wait{% endif %}">{{ r.status }}</span></td><td>{{ r.last_time or '-' }}</td><td>{% if r.warning %}<span class="warning-text">{{ r.warning }}</span>{% else %}<span class="muted-text">—</span>{% endif %}</td></tr>{% else %}<tr><td colspan="5" class="empty-state">Bugün için henüz personel hareketi bulunmuyor.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel-card pending-panel">
+    <div class="panel-heading"><div><span class="panel-overline">YÖNETİCİ ONAYI</span><h2>Bekleyen İşlemler</h2></div></div>
+    <a class="pending-row" href="/admin/leave-requests"><span class="pending-icon pi-blue">▦</span><span>İzin talepleri</span><b>{{ leave_badge|default(0) }}</b><i>›</i></a>
+    <a class="pending-row" href="/admin/advance-requests"><span class="pending-icon pi-green">₺</span><span>Avans talepleri</span><b>{{ advance_badge|default(0) }}</b><i>›</i></a>
+    <a class="pending-row" href="/admin/missing-qr"><span class="pending-icon pi-amber">!</span><span>Eksik QR kontrolü</span><i>›</i></a>
+    <a class="pending-row" href="/admin/notifications"><span class="pending-icon pi-violet">♧</span><span>Bildirim merkezi</span><b>{{ notification_badge|default(0) }}</b><i>›</i></a>
+  </section>
+</div>
+<section class="module-section">
+  <div class="module-heading"><div><span class="panel-overline">BOZTEK MODÜLLERİ</span><h2>Yönetim Merkezleri</h2></div></div>
+  <div class="module-grid">
+    <a href="/admin/attendance" class="module-tile tile-blue"><span>◷</span><b>Giriş / Çıkış</b><small>Günlük personel hareketleri</small></a>
+    <a href="/admin/personnel" class="module-tile tile-green"><span>♟</span><b>Personeller</b><small>Personel bilgileri ve durum</small></a>
+    <a href="/admin/monthly-puantaj" class="module-tile tile-violet"><span>▤</span><b>Puantaj</b><small>Giriş-çıkış ve devam takibi</small></a>
+    <a href="/admin/salary" class="module-tile tile-amber"><span>₺</span><b>Maaş ve Bordro</b><small>Hesaplama ve ödeme takibi</small></a>
+    <a href="/admin/shifts" class="module-tile tile-cyan"><span>◫</span><b>Vardiya</b><small>Planlama ve yönetim</small></a>
+    <a href="/admin/reports" class="module-tile tile-pink"><span>▥</span><b>Raporlar</b><small>Detaylı analiz ve çıktılar</small></a>
+  </div>
+</section>
+<script>
+window.addEventListener('attendance-live',e=>{const x=e.detail;const panel=document.querySelector('.dashboard-head');if(panel){let n=document.getElementById('liveToast');if(!n){n=document.createElement('div');n.id='liveToast';n.className='live-toast';panel.appendChild(n)}n.textContent=(x.full_name||'Personel')+(x.event_type==='entry'?' giriş yaptı':' çıkış yaptı')+' · '+((x.event_time||'').slice(11,16));}});
+async function refreshSummary(){try{const d=await fetch('/api/admin/dashboard-summary',{cache:'no-store'}).then(r=>r.json());if(d.status==='ok'){document.getElementById('statPersonel').textContent=d.personel;document.getElementById('statInside').textContent=d.inside;document.getElementById('statLate').textContent=d.late;document.getElementById('statEarly').textContent=d.early}}catch(e){}}
+setInterval(refreshSummary,30000);
+</script>
+{% endblock %}
