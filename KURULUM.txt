@@ -1,0 +1,10 @@
+BOZTEK PRO PANEL TASARIM - DUZELTILMIS PAKET
+
+Bu ZIP proje kokune gore hazirlanmistir. ZIP'i acin ve icindeki dosyalari GitHub deposunda ayni goreli yollara yukleyip mevcut dosyalarla degistirin:
+- templates/base.html
+- templates/dashboard.html
+- static/css/boztek-pro-max.css
+
+ONEMLI: ZIP'i Adminpanel-main klasorunun icine ikinci kez kopyalamayin. GitHub deposunda templates/ ve static/ klasorleri hangi konumdaysa dosyalari oraya koyun.
+Render dagitimindan sonra tarayicida Ctrl+F5 yapin. Mobilde sayfayi yenileyin veya site verisi/cache temizleyin.
+Bu paket yalnizca yonetici web panelinin gorunumunu degistirir; app.py ve personel PWA dosyalarina dokunmaz.
