@@ -1,10 +1,19 @@
-BOZTEK PRO PANEL TASARIM - DUZELTILMIS PAKET
+BOZTEK CANLI PANEL GORUNUM GUNCELLEMESI
 
-Bu ZIP proje kokune gore hazirlanmistir. ZIP'i acin ve icindeki dosyalari GitHub deposunda ayni goreli yollara yukleyip mevcut dosyalarla degistirin:
-- templates/base.html
-- templates/dashboard.html
-- static/css/boztek-pro-max.css
+Bu paket, gonderdigin Adminpanel-main kaynak ZIP'indeki GERCEK Flask dosya yollarina gore hazirlandi.
+ZIP iceriginde Adminpanel-main adinda ek bir ust klasor yoktur.
 
-ONEMLI: ZIP'i Adminpanel-main klasorunun icine ikinci kez kopyalamayin. GitHub deposunda templates/ ve static/ klasorleri hangi konumdaysa dosyalari oraya koyun.
-Render dagitimindan sonra tarayicida Ctrl+F5 yapin. Mobilde sayfayi yenileyin veya site verisi/cache temizleyin.
-Bu paket yalnizca yonetici web panelinin gorunumunu degistirir; app.py ve personel PWA dosyalarina dokunmaz.
+GitHub deposunda Flask uygulamasinin kok dizininde:
+1) templates/base.html dosyasini degistir.
+2) templates/dashboard.html dosyasini degistir.
+3) static/css/boztek-reference-dashboard.css dosyasini yeni dosya olarak ekle.
+
+Ardindan commit/push yap ve Render deploy tamamlanana kadar bekle.
+Tarayicida /admin/dashboard acikken Ctrl+Shift+R (veya Ctrl+F5) yap.
+CSS dosyasi v=20261206-2 cache anahtariyla cagrilir.
+
+Bu paket app.py dosyasina, veritabanina, fotoğraf yükleme/sıkıştırma modülüne ve personel PWA dosyalarina dokunmaz.
+Dashboard mevcut Flask route'undan gelen stats ve today_status alanlarini kullanir; ornek personel/servis verisi eklemez.
+
+Not: Kaynak ZIP'te templates/dashboard.html ve templates/base.html gercek Flask sablonlari olarak kullaniliyor; app.py dashboard route'u render_template('dashboard.html') cagiriyor.
+Canli Render ortamina bu paket henuz yuklenmedi veya orada test edilmedi.

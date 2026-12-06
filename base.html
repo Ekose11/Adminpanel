@@ -5,36 +5,31 @@
   <title>{{ title or 'Personel Sistemi' }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <meta name="theme-color" content="#07111f">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/boztek-premium.css') }}?v=4"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-professional.css") }}?v=5"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-pro-v7.css") }}?v=7"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-safe-v9.css") }}?v=9"><link rel="stylesheet" href="{{ url_for('static', filename='css/boztek-pro-max.css') }}?v=2">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/boztek-premium.css') }}?v=4"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-professional.css") }}?v=5"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-pro-v7.css") }}?v=7"><link rel="stylesheet" href="{{ url_for("static", filename="css/boztek-safe-v9.css") }}?v=9"><link rel="stylesheet" href="{{ url_for('static', filename='css/boztek-reference-dashboard.css') }}?v=20261206-2">
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-logo">◆</div><div><b>Personel</b><span>Sistemi</span></div></div>
+    <a class="brand" href="/admin/dashboard"><div class="brand-logo">B</div><div><b>BOZTEK</b><span>Servis ve Personel<br>Yönetim Sistemi</span></div></a>
     <nav class="nav">
-      <a href="/admin/dashboard">📊 Dashboard</a>
-      <a href="/admin/personnel">👥 Personeller</a>
-      <a href="/admin/personnel-cards">💼 Kartvizitler</a>
-      <a href="/admin/qr-cards">🔳 Tek QR</a>
-      <a href="/admin/attendance">🟢 Giriş Çıkış</a>
-            <a href="/admin/monthly-puantaj">📋 Ay Sonu Maaş</a>
-            <a href="/admin/missing-qr">⚠️ Eksik QR Kontrol</a>
-      <a href="/admin/leaves">📅 İzinler</a>
-      <a href="/admin/leave-requests">📝 İzin Talepleri {% if leave_badge %}<span id="leaveBadge" class="nav-badge">{{leave_badge}}</span>{% endif %}</a>
-      <a href="/admin/advance-requests">💳 Avans Talepleri {% if advance_badge %}<span id="advanceBadge" class="nav-badge">{{advance_badge}}</span>{% endif %}</a>
-      <a href="/admin/advances">💸 Avanslar</a>
+      <a href="/admin/dashboard">⌂ Dashboard</a>
+      <a href="/admin/personnel">♟ Personeller</a>
+      <a href="/admin/personnel-cards">▣ Personel Kartları</a>
+      <a href="/admin/qr-cards">▦ QR Sistemi</a>
+      <a href="/admin/attendance">◷ Giriş / Çıkış</a>
+            <a href="/admin/monthly-puantaj">▤ Puantaj</a>
+            <a href="/admin/missing-qr">! Eksik QR Kontrol</a>
+      <a href="/admin/leaves">◴ İzin Yönetimi</a>
+      <a href="/admin/leave-requests">✉ İzin Talepleri {% if leave_badge %}<span id="leaveBadge" class="nav-badge">{{leave_badge}}</span>{% endif %}</a>
+      <a href="/admin/advance-requests">₺ Avans Talepleri {% if advance_badge %}<span id="advanceBadge" class="nav-badge">{{advance_badge}}</span>{% endif %}</a>
+      <a href="/admin/advances">⇧ Avanslar</a>
 
-      <a href="/admin/notifications">🔔 Bildirimler {% if notification_badge %}<span id="notificationBadge" class="nav-badge">{{notification_badge}}</span>{% endif %}</a>
-      <a href="/admin/reports">📄 Aylık Rapor</a>
-      <a href="/admin/logout">🚪 Çıkış</a>
-          <a href="/admin/attendance">◷ Giriş / Çıkış</a>
-      <a href="/admin/monthly-puantaj">▤ Puantaj</a>
-      <a href="/admin/shifts">◫ Vardiya</a>
-      <a href="/admin/salary">₺ Maaş ve Bordro</a>
-      <a href="/admin/bonuses">☆ Primler</a>
-</nav>
+      <a href="/admin/notifications">♧ Bildirimler {% if notification_badge %}<span id="notificationBadge" class="nav-badge">{{notification_badge}}</span>{% endif %}</a>
+      <a href="/admin/reports">▥ Raporlar</a>
+      <a href="/admin/logout">↗ Çıkış</a>
+    </nav>
   </aside>
-  <main class="main"><header class="pro-topbar"><div class="pro-top-left"><span class="pro-logo-mini">B</span><span>BOZTEK <small>YÖNETİM MERKEZİ</small></span></div><div class="pro-top-right"><span class="pro-live"><i></i> Sistem aktif</span><button id="enableAdminPushBtn" class="btn ghost" type="button" style="float:right;margin:0 0 10px 10px">🔔 Bildirimleri aç</button><a class="pro-user" href="/admin/logout">Yönetici <small>Oturumu kapat</small></a></div></header>
+  <main class="main"><header class="pro-topbar"><div class="pro-top-brand">BOZTEK <span>YÖNETİM MERKEZİ</span></div><div class="pro-top-actions"><span class="pro-live"><i></i> Sistem aktif</span><button id="enableAdminPushBtn" class="btn ghost" type="button">♧ Bildirimleri aç</button><a href="/admin/logout" class="pro-admin-chip"><b>Y</b><span>Yönetici<small>Sistem yöneticisi</small></span></a></div></header>
     {% with messages=get_flashed_messages() %}{% for m in messages %}<div class="flash">{{m}}</div>{% endfor %}{% endwith %}
     {% block content %}{% endblock %}
   </main>
